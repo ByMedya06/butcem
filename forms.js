@@ -48,6 +48,7 @@ function txForm(init = {}, ctx = {}) {
       if (t.planId) n.planId = t.planId;
       if (t.inst) n.inst = t.inst;
       if (t.cardPaymentId) n.cardPaymentId = t.cardPaymentId;
+      if (t.planPaymentId) n.planPaymentId = t.planPaymentId;
       if (type === 'transfer') {
         const b = accById($('#to', p).value);
         if (b.id === a.id) return toast('Kaynak ve hedef hesap aynı olamaz');
@@ -73,7 +74,14 @@ function txForm(init = {}, ctx = {}) {
       if (ctx.planId) {
         const pl = S.plans.find(x => x.id === ctx.planId);
         if (date > today()) return toast('Ödeme tarihi ileri olamaz');
-        n.planId = pl.id; S.tx.push(n); pl.done = (pl.done || 0) + 1;
+        n.planId = pl.id; n.planPaymentId = uid();
+        const payment = { ...n, id: uid(), created: n.created };
+        (S.planPayments || (S.planPayments = [])).push(payment);
+        S.tx.push(n); pl.done = (pl.done || 0) + 1;
+      } else if (t.planPaymentId) {
+        const pi = (S.planPayments || []).findIndex(x => x.planPaymentId === t.planPaymentId);
+        if (pi >= 0) S.planPayments[pi] = { ...n, id: S.planPayments[pi].id, planPaymentId: t.planPaymentId };
+        S.tx[S.tx.findIndex(x => x.id === t.id)] = n;
       } else if (isNew && inst > 1) {
         const group = uid(), each = rq(amount / inst, a.currency);
         for (let i = 0; i < inst; i++) S.tx.push({ ...n, id: uid(), date: addMonths(date, i), amount: i === inst - 1 ? rq(amount - each * (inst - 1), a.currency) : each, inst: { group, i: i + 1, n: inst } });
