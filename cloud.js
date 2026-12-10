@@ -56,17 +56,38 @@
     const { data: prefs, error: prefError } = await client.from("notification_settings").select("enabled").eq("user_id", user.id).maybeSingle();
     if (prefError) throw prefError;
     if (!prefs || !prefs.enabled) return;
-    const rows = S.plans.map(p => ({
-      user_id: user.id, plan_id: String(p.id), title: String(p.name || "Planlı ödeme").slice(0, 120),
-      due_date: nextDate(p), frequency: p.freq, every_n: Math.max(1, Number(p.every || 1)),
-      end_date: p.end || null, occurrence_limit: Number(p.count || 0), month_end: !!p.monthEnd,
-      completed_occurrences: Number(p.done || 0), enabled: !!nextDate(p), updated_at: new Date().toISOString()
-    })).filter(x => x.due_date);
-    const { error: delError } = await client.from("reminder_plans").delete().eq("user_id", user.id);
-    if (delError) throw delError;
-    if (rows.length) {
-      const { error } = await client.from("reminder_plans").insert(rows);
+    const { data: existing, error: existingError } = await client.from("reminder_plans")
+      .select("plan_id,start_date,due_date,frequency,every_n,end_date,occurrence_limit,completed_occurrences,month_end,enabled")
+      .eq("user_id", user.id);
+    if (existingError) throw existingError;
+    const previous = new Map((existing || []).map(x => [x.plan_id, x]));
+    const rows = S.plans.map(p => {
+      const local = {
+        user_id: user.id, plan_id: String(p.id), title: String(p.name || "Planlı ödeme").slice(0, 120),
+        start_date: p.start, due_date: nextDate(p), frequency: p.freq, every_n: Math.max(1, Number(p.every || 1)),
+        end_date: p.end || null, occurrence_limit: Number(p.count || 0), month_end: !!p.monthEnd,
+        completed_occurrences: Number(p.done || 0), enabled: !!nextDate(p), updated_at: new Date().toISOString()
+      };
+      const old = previous.get(local.plan_id);
+      const sameRule = old && old.start_date === local.start_date && old.frequency === local.frequency &&
+        Number(old.every_n) === local.every_n && old.end_date === local.end_date &&
+        Number(old.occurrence_limit) === local.occurrence_limit && !!old.month_end === local.month_end;
+      if (sameRule && Number(p.done || 0) <= Number(old.completed_occurrences || 0)) {
+        local.due_date = old.due_date;
+        local.completed_occurrences = old.completed_occurrences;
+        local.enabled = old.enabled;
+      }
+      return local;
+    }).filter(x => x.due_date);
+    const keepIds = rows.map(x => x.plan_id);
+    if (keepIds.length) {
+      const { error: delError } = await client.from("reminder_plans").delete().eq("user_id", user.id).not("plan_id", "in", "(" + keepIds.join(",") + ")");
+      if (delError) throw delError;
+      const { error } = await client.from("reminder_plans").upsert(rows, { onConflict: "user_id,plan_id" });
       if (error) throw error;
+    } else {
+      const { error: delError } = await client.from("reminder_plans").delete().eq("user_id", user.id);
+      if (delError) throw delError;
     }
   }
   window.butcemCloud = { connect, enableNotifications, syncPlans };
