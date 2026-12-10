@@ -78,7 +78,13 @@ function balances(asOf = today()) {
 function costBasis(asOf = today()) {
   const h = {};
   for (const a of S.accounts) if (a.currency !== 'TRY') h[a.id] = { qty: a.opening || 0, cost: (a.opening || 0) * (a.openingRate || rateOf(a.currency)) };
-  const list = S.tx.filter(t => t.date <= asOf).sort((x, y) => x.date.localeCompare(y.date) || (x.created || 0) - (y.created || 0));
+  const list = [
+    ...S.tx.filter(t => t.date <= asOf),
+    ...(S.cardPayments || []).filter(p => p.date <= asOf).map(p => ({
+      type: 'transfer', date: p.date, created: p.created || 0, accountId: p.fromAccountId,
+      toAccountId: p.cardId, amount: p.amount, toAmount: p.toAmount ?? p.amount, rate: p.rate
+    }))
+  ].sort((x, y) => x.date.localeCompare(y.date) || (x.created || 0) - (y.created || 0));
   for (const t of list) {
     let moved = null;
     for (const [id, v] of effects(t)) {
