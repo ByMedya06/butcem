@@ -47,7 +47,7 @@ function defaultState() {
       cat('expense', '👕', 'Giyim', '#a855a8'), cat('expense', '📚', 'Eğitim', '#4f6bd1'), cat('expense', '🎬', 'Eğlence', '#c2557a'),
       cat('expense', '🔁', 'Abonelikler', '#0e8f9e'), cat('expense', '🎁', 'Hediye', '#b7791f'), cat('expense', '📦', 'Diğer Gider', '#7b8794'),
       cat('income', '💼', 'Maaş', '#1f9d62'), cat('income', '➕', 'Ek Gelir', '#38a89d'), cat('income', '📈', 'Faiz / Yatırım', '#5a7fd6'), cat('income', '💰', 'Diğer Gelir', '#8a9a3b')],
-    tx: [], plans: [], debts: [], budgets: []
+    tx: [], plans: [], debts: [], budgets: [], cardPayments: []
   };
 }
 
@@ -57,6 +57,7 @@ const rateOf = c => c === 'TRY' ? 1 : (Number(S.settings.rates[c]) || 0);
 const toTRY = (amt, cur, rate) => amt * (cur === 'TRY' ? 1 : (rate || rateOf(cur)));
 
 function effects(t) {
+  if (t.cardPaymentId) return [];
   if (t.type === 'income' || t.type === 'debtin') return [[t.accountId, t.amount]];
   if (t.type === 'expense' || t.type === 'debtout') return [[t.accountId, -t.amount]];
   return [[t.accountId, -t.amount], [t.toAccountId, t.toAmount ?? t.amount]];
@@ -65,6 +66,10 @@ function balances(asOf = today()) {
   const b = {};
   for (const a of S.accounts) b[a.id] = a.opening || 0;
   for (const t of S.tx) if (t.date <= asOf) for (const [id, v] of effects(t)) if (id in b) b[id] += v;
+  for (const p of (S.cardPayments || [])) if (p.date <= asOf) {
+    if (p.fromAccountId in b) b[p.fromAccountId] -= p.amount;
+    if (p.cardId in b) b[p.cardId] += p.toAmount ?? p.amount;
+  }
   for (const a of S.accounts) b[a.id] = rq(b[a.id], a.currency);
   return b;
 }
@@ -102,13 +107,25 @@ function cardInfo(a, now = today()) {
   const d = parseD(now);
   let cut = dayIn(d.getFullYear(), d.getMonth(), a.cutDay || 1);
   if (cut > now) cut = dayIn(d.getFullYear(), d.getMonth() - 1, a.cutDay || 1);
-  const c = parseD(cut);
-  let due = dayIn(c.getFullYear(), c.getMonth(), a.dueDay || 10);
-  if (due <= cut) due = dayIn(c.getFullYear(), c.getMonth() + 1, a.dueDay || 10);
-  const stmt = Math.max(0, -balances(cut)[a.id]);
-  let paid = 0;
-  for (const t of S.tx) if (t.date > cut && t.date <= now) for (const [id, v] of effects(t)) if (id === a.id && v > 0) paid += v;
-  return { debt: rq(Math.max(0, -bal), a.currency), available: a.limit ? rq(a.limit + bal - future, a.currency) : null, future: rq(future, a.currency), cut, due, stmt: rq(stmt, a.currency), remaining: rq(Math.max(0, stmt - paid), a.currency) };
+  const cycleInfo = cycleCut => {
+    const c = parseD(cycleCut);
+    let due = dayIn(c.getFullYear(), c.getMonth(), a.dueDay || 10);
+    if (due <= cycleCut) due = dayIn(c.getFullYear(), c.getMonth() + 1, a.dueDay || 10);
+    const stmt = Math.max(0, -balances(cycleCut)[a.id]);
+    let paid = 0;
+    for (const p of (S.cardPayments || [])) if (p.cardId === a.id && p.date > cycleCut && p.date <= now) paid += p.toAmount ?? p.amount;
+    for (const t of S.tx) if (!t.cardPaymentId && t.date > cycleCut && t.date <= now) {
+      for (const [id, v] of effects(t)) if (id === a.id && v > 0) paid += v;
+    }
+    return { cut: cycleCut, due, stmt: rq(stmt, a.currency), remaining: rq(Math.max(0, stmt - paid), a.currency) };
+  };
+  let cycle = cycleInfo(cut);
+  // Ekstre tamamen ödendiyse, bir sonraki hesap kesim/son ödeme dönemine geç.
+  if (cycle.remaining <= 0) {
+    const c = parseD(cut);
+    cycle = cycleInfo(dayIn(c.getFullYear(), c.getMonth() + 1, a.cutDay || 1));
+  }
+  return { debt: rq(Math.max(0, -bal), a.currency), available: a.limit ? rq(a.limit + bal - future, a.currency) : null, future: rq(future, a.currency), ...cycle };
 }
 
 /* Planlı / tekrarlı ödemeler */
