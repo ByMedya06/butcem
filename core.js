@@ -70,7 +70,7 @@ function balances(asOf = today()) {
     if (p.fromAccountId in b) b[p.fromAccountId] -= p.amount;
     if (p.cardId in b) b[p.cardId] += p.toAmount ?? p.amount;
   }
-  for (const p of (S.planPayments || [])) if (p.date <= asOf) for (const [id, v] of effects(p)) if (id in b) b[id] += v;
+  for (const p of (S.planPayments || [])) if (p.date <= asOf) for (const [id, v] of effects({ ...p, planPaymentId: undefined })) if (id in b) b[id] += v;
   for (const a of S.accounts) b[a.id] = rq(b[a.id], a.currency);
   return b;
 }
@@ -85,7 +85,7 @@ function costBasis(asOf = today()) {
       type: 'transfer', date: p.date, created: p.created || 0, accountId: p.fromAccountId,
       toAccountId: p.cardId, amount: p.amount, toAmount: p.toAmount ?? p.amount, rate: p.rate
     })),
-    ...(S.planPayments || []).filter(p => p.date <= asOf)
+    ...(S.planPayments || []).filter(p => p.date <= asOf).map(p => ({ ...p, planPaymentId: undefined }))
   ].sort((x, y) => x.date.localeCompare(y.date) || (x.created || 0) - (y.created || 0));
   for (const t of list) {
     let moved = null;
