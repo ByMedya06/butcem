@@ -54,7 +54,10 @@ function txRow(t) {
 const sortTx = l => l.sort((a, b) => b.date.localeCompare(a.date) || (b.created || 0) - (a.created || 0));
 function dueRow(u) {
   const late = u.date < today(), now = u.date === today();
-  return `<div class="row"><span class="ic">${u.kind === 'card' ? '💳' : u.kind === 'debt' ? '🤝' : '🗓️'}</span><span class="grow"><b>${esc(u.title)}</b><span class="sub ${late ? 'out' : ''}">${late ? 'Gecikti · ' : now ? 'Bugün · ' : ''}${fdate(u.date)} · ${money(u.amount, u.cur)}</span></span><button class="btn sm${late || now ? '' : ' sec'}" data-act="pay" data-kind="${u.kind}" data-id="${esc(u.id)}">${u.type === 'income' ? 'Tahsil et' : u.type === 'transfer' ? 'Aktar' : 'Öde'}</button></div>`;
+  const icon = u.kind === 'card' || u.kind === 'installment' ? '💳' : u.kind === 'debt' ? '🤝' : '🗓️';
+  const detail = u.kind === 'installment' && u.installment ? ` · ${u.installment.i}/${u.installment.n} taksit` : '';
+  const action = u.kind === 'installment' ? `<button class="btn sm sec" data-act="tx" data-id="${esc(u.id)}">Görüntüle</button>` : `<button class="btn sm${late || now ? '' : ' sec'}" data-act="pay" data-kind="${u.kind}" data-id="${esc(u.id)}">${u.type === 'income' ? 'Tahsil et' : u.type === 'transfer' ? 'Aktar' : 'Öde'}</button>`;
+  return `<div class="row"><span class="ic">${icon}</span><span class="grow"><b>${esc(u.title)}</b><span class="sub ${late ? 'out' : ''}">${late ? 'Gecikti · ' : now ? 'Bugün · ' : ''}${fdate(u.date)} · ${money(u.amount, u.cur)}${detail}</span></span>${action}</div>`;
 }
 function accRow(a, s, action = 'account') {
   const v = s.balances[a.id];
@@ -87,6 +90,10 @@ function planCalendar() {
       }
       k++;
     }
+  }
+  for (const t of S.tx) if (t.inst && t.date >= first && t.date <= dayIn(y, m, days)) {
+    counts[t.date] ||= { income: 0, expense: 0, transfer: 0 };
+    counts[t.date][t.type === 'income' ? 'income' : t.type === 'expense' ? 'expense' : 'transfer']++;
   }
   const cells = [];
   for (let i = 0; i < offset; i++) cells.push('<span class="cal-empty"></span>');
@@ -213,7 +220,9 @@ const views = {
       while ((d = occurrence(p, k)) && d <= ui.planDay && guard++ < 500) { if (d === ui.planDay) return true; k++; }
       return false;
     });
-    return back('Planlar') + planCalendar() + `<h2>${fdate(ui.planDay)} · ${dayPlans.length} plan</h2>${dayPlans.length ? `<div class="card">${dayPlans.map(p => { const a = accById(p.accountId) || { currency: 'TRY' }; return `<button class="row" data-act="plan" data-id="${esc(p.id)}"><span class="ic">🗓️</span><span class="grow"><b>${esc(p.name)}</b><span class="sub">${FREQ[p.freq]}</span></span><span class="amt">${money(p.amount, a.currency)}</span></button>`; }).join('')}</div>` : empty('Bu tarihte planlı ödeme yok.')}<button class="btn full" data-act="plan">Plan ekle</button><button class="btn sec full" data-act="ics">🔔 iPhone Takvimi'ne hatırlatıcı aktar</button><h2>Tüm planlar</h2>` +
+    const dayInstallments = S.tx.filter(t => t.inst && t.date === ui.planDay);
+    const dayItems = dayPlans.length + dayInstallments.length;
+    return back('Planlar') + planCalendar() + `<h2>${fdate(ui.planDay)} · ${dayItems} kayıt</h2>${dayItems ? `<div class="card">${dayPlans.map(p => { const a = accById(p.accountId) || { currency: 'TRY' }; return `<button class="row" data-act="plan" data-id="${esc(p.id)}"><span class="ic">🗓️</span><span class="grow"><b>${esc(p.name)}</b><span class="sub">${FREQ[p.freq]}</span></span><span class="amt">${money(p.amount, a.currency)}</span></button>`; }).join('')}${dayInstallments.map(t => { const a = accById(t.accountId) || { currency: 'TRY' }; return `<button class="row" data-act="tx" data-id="${esc(t.id)}"><span class="ic">💳</span><span class="grow"><b>${esc(t.note || 'Taksitli alışveriş')}</b><span class="sub">Taksit ${t.inst.i}/${t.inst.n}</span></span><span class="amt out">${money(t.amount, a.currency)}</span></button>`; }).join('')}</div>` : empty('Bu tarihte planlı ödeme veya taksit yok.')}<button class="btn full" data-act="plan">Plan ekle</button><button class="btn sec full" data-act="ics">🔔 iPhone Takvimi'ne hatırlatıcı aktar</button><h2>Tüm planlar</h2>` +
       (l.length ? `<div class="card">${l.map(p => { const d = nextDate(p), a = accById(p.accountId) || { currency: 'TRY' }; return `<button class="row" data-act="plan" data-id="${esc(p.id)}"><span class="ic">${p.freq === 'once' ? '📌' : '🔁'}</span><span class="grow"><b>${esc(p.name)}</b><span class="sub">${FREQ[p.freq]}${p.every > 1 ? ' (her ' + p.every + ')' : ''} · ${d ? 'Sıradaki ' + fdate(d) : 'Tamamlandı'}${p.auto ? ' · Otomatik' : ''}</span></span><span class="amt ${p.type === 'income' ? 'in' : p.type === 'transfer' ? 'tr' : 'out'}">${money(p.amount, a.currency)}</span></button>`; }).join('')}</div>` : empty('Kira, fatura, abonelik veya ileri tarihli ödeme ekle.'));
   },
   debts() {
