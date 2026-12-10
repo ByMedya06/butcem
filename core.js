@@ -158,6 +158,10 @@ function upcoming(now = today(), horizon = 30) {
     const d = nextDate(p), a = accById(p.accountId);
     if (d && d <= limit) out.push({ kind: 'plan', id: p.id, date: d, title: p.name, amount: p.amount, cur: a ? a.currency : 'TRY', type: p.type });
   }
+  for (const t of S.tx) if (t.inst && t.date > now && t.date <= limit && t.type === 'expense') {
+    const a = accById(t.accountId) || { currency: 'TRY' }, c = catById(t.categoryId);
+    out.push({ kind: 'installment', id: t.id, date: t.date, title: t.note || (c ? c.name : 'Taksitli alışveriş'), amount: t.amount, cur: a.currency, type: t.type, installment: t.inst });
+  }
   for (const a of S.accounts) if (a.type === 'card' && !a.archived) {
     const c = cardInfo(a, now);
     if (c.remaining > 0 && c.due <= limit) out.push({ kind: 'card', id: a.id, date: c.due, title: a.name + ' ekstre ödemesi', amount: c.remaining, cur: a.currency, type: 'expense' });
