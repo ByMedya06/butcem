@@ -7,17 +7,19 @@ function txForm(init = {}, ctx = {}) {
   const t = Object.assign({ type: 'expense', date: today(), accountId: ui.acc || first, categoryId: '', note: '' }, init);
   if (t.type.startsWith('debt')) return linkedTx(t);
   const isNew = !t.id;
+  const noteSuggestions = [...new Set([...S.tx].sort((a, b) => (b.created || 0) - (a.created || 0)).map(x => String(x.note || '').trim()).filter(Boolean))].slice(0, 40);
   sheet(isNew ? 'Yeni işlem' : 'İşlemi düzenle', `
     <div class="seg" id="ftype">${['expense', 'income', 'transfer'].map(k => `<button type="button" data-k="${k}">${TYPE_NAME[k]}</button>`).join('')}</div>
-    <label>Tutar <span id="c1"></span></label><input class="money" id="amt" inputmode="decimal" placeholder="0,00" value="${edit(t.amount)}">
-    ${field('Hesap', `<select id="acc">${accOpts(t.accountId)}</select>`)}
+    <div class="two tx-main-row"><div><label>Tutar <span id="c1"></span></label><input class="money" id="amt" inputmode="decimal" placeholder="0,00" value="${edit(t.amount)}"></div>
+    <div id="wcat">${field('Kategori', '<select id="cat"></select>')}</div></div>
+    <div class="two tx-account-row"><div>${field('Hesap', `<select id="acc">${accOpts(t.accountId)}</select>`)}</div>
+    <div id="winst">${field('Taksit sayısı', `<select id="inst">${opts([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 24, 36].map(n => [String(n), n === 1 ? 'Tek çekim' : n + ' taksit']), '1')}</select>`)}<p class="sub">Toplam tutar girilir.</p></div></div>
     <div id="wto">${field('Hedef hesap', `<select id="to">${accOpts(t.toAccountId || (S.accounts.find(a => !a.archived && a.id !== t.accountId) || {}).id)}</select>`)}</div>
     <div id="wtoamt"><label>Hedefe geçen miktar <span id="c2"></span></label><input id="toamt" inputmode="decimal" value="${edit(t.toAmount)}"></div>
-    <div id="wcat">${field('Kategori', '<select id="cat"></select>')}</div>
     <div id="wrate">${field('Kur (1 birim kaç ₺)', `<input id="rate" inputmode="decimal" value="${edit(t.rate)}">`)}</div>
     ${field('Tarih', `<input type="date" id="date" value="${t.date}">`)}
-    <div id="winst">${field('Taksit sayısı', `<select id="inst">${opts([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 24, 36].map(n => [String(n), n === 1 ? 'Tek çekim' : n + ' taksit']), '1')}</select>`)}<p class="sub">Tutar toplam alışveriş tutarıdır.</p></div>
-    ${field('Not', `<input id="note" value="${esc(t.note)}" placeholder="İsteğe bağlı">`)}
+    ${field('Not', `<input id="note" list="note-suggestions" value="${esc(t.note)}" placeholder="İsteğe bağlı">`)}
+    <datalist id="note-suggestions">${noteSuggestions.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
     <button class="btn full" id="ok">Kaydet</button>${isNew ? '' : '<button class="btn sec full" id="copy">Kopyasını oluştur</button><button class="btn danger full" id="del">Sil</button>'}`, p => {
     let type = t.type;
     const sync = (typeChanged) => {
@@ -197,6 +199,7 @@ function planForm(id) {
     <div id="wtoamt">${field('Hedefe geçen miktar', `<input id="toamt" inputmode="decimal" value="${edit(p0.toAmount)}">`)}</div>
     <div id="wcat">${field('Kategori', '<select id="cat"></select>')}</div>
     <div class="two"><div>${field('Tekrar', `<select id="freq">${opts(Object.entries(FREQ), p0.freq)}</select>`)}</div><div id="wevery">${field('Kaç dönemde bir', `<input id="every" inputmode="numeric" value="${p0.every || 1}">`)}</div></div>
+    <label class="check" id="monthendwrap"><input type="checkbox" id="monthend"${p0.monthEnd ? ' checked' : ''}> Ayın son günü</label>
     ${field(old ? 'Sıradaki tarih' : 'İlk tarih', `<input type="date" id="date" value="${next}">`)}
     <div class="two" id="wend"><div>${field('Bitiş (isteğe bağlı)', `<input type="date" id="end" value="${p0.end || ''}">`)}</div><div>${field('Kalan tekrar sayısı', `<input id="count" inputmode="numeric" placeholder="Sınırsız" value="${left}">`)}</div></div>
     <label class="check"><input type="checkbox" id="auto"${p0.auto ? ' checked' : ''}> Vakti gelince otomatik kaydet</label>
@@ -206,6 +209,7 @@ function planForm(id) {
       $('#c1', p).textContent = '(' + SYM[a.currency] + ')';
       $('#wto', p).hidden = !tr; $('#wcat', p).hidden = tr; $('#wtoamt', p).hidden = !(tr && a.currency !== b.currency);
       $('#wevery', p).hidden = once; $('#wend', p).hidden = once;
+      $('#monthendwrap', p).hidden = $('#freq', p).value !== 'monthly';
       if (!tr) $('#cat', p).innerHTML = catOpts(type, $('#cat', p).value || p0.categoryId);
     };
     ['#type', '#acc', '#to', '#freq'].forEach(s => $(s, p).onchange = sync); sync();
@@ -215,7 +219,7 @@ function planForm(id) {
       const date = $('#date', p).value, name = $('#name', p).value.trim(), freq = $('#freq', p).value;
       if (!name) return toast('Plan adı gir');
       if (!date) return toast('Tarih seç');
-      const n = { id: id || uid(), name, type, amount, accountId: a.id, categoryId: type === 'transfer' ? '' : $('#cat', p).value, note: p0.note || '', freq, every: Math.max(1, parseInt($('#every', p).value) || 1), end: freq === 'once' ? '' : $('#end', p).value, auto: $('#auto', p).checked };
+      const n = { id: id || uid(), name, type, amount, accountId: a.id, categoryId: type === 'transfer' ? '' : $('#cat', p).value, note: p0.note || '', freq, every: Math.max(1, parseInt($('#every', p).value) || 1), monthEnd: freq === 'monthly' && $('#monthend', p).checked, end: freq === 'once' ? '' : $('#end', p).value, auto: $('#auto', p).checked };
       if (type === 'transfer') {
         const b = accById($('#to', p).value);
         if (a.id === b.id) return toast('Hesaplar aynı olamaz');
@@ -315,6 +319,45 @@ function budgetForm(id) {
     if (id) $('#del', p).onclick = () => { S.budgets = S.budgets.filter(x => x.id !== id); closeSheet(); commit('Silindi'); };
   });
 }
+function quickEntryManage() {
+  const list = S.settings.quickEntries || [];
+  sheet('Hızlı girişler', `${list.length ? `<div class="card">${list.map(q => `<div class="row"><span class="grow"><b>${esc(q.name)}</b><span class="sub">${TYPE_NAME[q.type]} · ${money(q.amount, (accById(q.accountId) || {}).currency || 'TRY')}</span></span><button class="link" data-act="quickedit" data-id="${esc(q.id)}">Düzenle</button></div>`).join('')}</div>` : '<p class="sub">Henüz hızlı giriş oluşturmadın.</p>'}<button class="btn full" data-act="quicknew">Yeni hızlı giriş</button>`, p => {});
+}
+function quickEntryForm(id) {
+  if (!S.settings.quickEntries) S.settings.quickEntries = [];
+  const old = id ? S.settings.quickEntries.find(x => x.id === id) : null;
+  const q = old || { name: '', type: 'expense', amount: '', accountId: S.accounts.find(a => !a.archived).id, categoryId: '', note: '' };
+  sheet(old ? 'Hızlı girişi düzenle' : 'Yeni hızlı giriş', `
+    ${field('Kısayol adı', `<input id="qname" value="${esc(q.name)}" placeholder="Örn. Öğle yemeği">`)}
+    ${field('İşlem türü', `<select id="qtype">${opts([['expense','Gider'],['income','Gelir']], q.type)}</select>`)}
+    <div class="two"><div>${field('Tutar', `<input id="qamount" inputmode="decimal" value="${edit(q.amount)}">`)}</div><div>${field('Hesap', `<select id="qacc">${accOpts(q.accountId)}</select>`)}</div></div>
+    ${field('Kategori', '<select id="qcat"></select>')}
+    ${field('Not (isteğe bağlı)', `<input id="qnote" value="${esc(q.note || '')}">`)}
+    <button class="btn full" id="qsave">Kaydet</button>${old ? '<button class="btn danger full" id="qdelete">Sil</button>' : ''}`, p => {
+      const sync = () => { const type = $('#qtype', p).value; $('#qcat', p).innerHTML = catOpts(type, q.categoryId); };
+      $('#qtype', p).onchange = sync; sync();
+      $('#qsave', p).onclick = () => {
+        const name = $('#qname', p).value.trim(), accountId = $('#qacc', p).value, account = accById(accountId), amount = amountOf($('#qamount', p), 'Tutar', account.currency);
+        if (!name) return toast('Kısayol adı gir');
+        if (amount === null) return;
+        const item = { id: old ? old.id : uid(), name, type: $('#qtype', p).value, amount, accountId, categoryId: $('#qcat', p).value, note: $('#qnote', p).value.trim() };
+        if (old) S.settings.quickEntries[S.settings.quickEntries.findIndex(x => x.id === id)] = item; else S.settings.quickEntries.push(item);
+        closeSheet(); commit('Hızlı giriş kaydedildi'); quickEntryManage();
+      };
+      if (old) $('#qdelete', p).onclick = () => { S.settings.quickEntries = S.settings.quickEntries.filter(x => x.id !== id); closeSheet(); commit('Hızlı giriş silindi'); quickEntryManage(); };
+    });
+}
+function quickEntryAdd(id) {
+  const q = (S.settings.quickEntries || []).find(x => x.id === id);
+  if (!q) return;
+  const a = accById(q.accountId);
+  if (!a || a.archived) return toast('Bu hızlı girişin hesabı kullanılamıyor; düzenle.');
+  const rate = rateOf(a.currency);
+  if (a.currency !== 'TRY' && !rate) return ratesForm();
+  const t = { id: uid(), created: Date.now(), type: q.type, date: today(), amount: rq(q.amount, a.currency), accountId: a.id, categoryId: q.categoryId || '', note: q.note || q.name };
+  if (a.currency !== 'TRY') t.rate = rate;
+  S.tx.push(t); commit(q.name + ' kaydedildi');
+}
 function ratesForm() {
   const r = S.settings.rates;
   sheet('Kurlar ve altın', `<p class="sub">1 birimin ₺ karşılığını yaz.${S.settings.ratesDate ? ' Son güncelleme: ' + fdate(S.settings.ratesDate) : ''}</p>${['USD', 'EUR', 'XAU'].map(c => field(c === 'XAU' ? 'Gram altın (24 ayar)' : CUR_NAME[c], `<input id="r${c}" inputmode="decimal" value="${edit(r[c] || '')}">`)).join('')}<button class="btn full" id="ok">Kaydet</button>`, p => {
@@ -339,8 +382,20 @@ const actions = {
   newtx: () => txForm(),
   tx: d => txForm({ ...S.tx.find(t => t.id === d.id) }),
   account: d => accountForm(d.id), category: d => categoryForm(d.id), plan: d => planForm(d.id), debt: d => debtForm(d.id), debtview: d => debtView(d.id), budget: d => budgetForm(d.id), rates: ratesForm,
+  quickmanage: quickEntryManage, quicknew: () => quickEntryForm(), quickedit: d => quickEntryForm(d.id), quickadd: d => quickEntryAdd(d.id),
+  homeedit: () => { ui.homeEdit = !ui.homeEdit; render(); },
+  homemove: d => {
+    const keys = ['accounts', 'upcoming', 'budget', 'quick'], saved = Array.isArray(S.settings.homeOrder) ? S.settings.homeOrder.filter(k => keys.includes(k)) : [];
+    const order = [...saved, ...keys.filter(k => !saved.includes(k))], i = order.indexOf(d.key), j = i + Number(d.d);
+    if (i < 0 || j < 0 || j >= order.length) return;
+    [order[i], order[j]] = [order[j], order[i]]; S.settings.homeOrder = order; commit('Özet sırası kaydedildi');
+  },
   hide: () => { S.settings.hide = !S.settings.hide; commit(); },
   month: d => { ui.month = addMonths(ui.month + '-01', Number(d.d)).slice(0, 7); render(); },
+  txmode: d => { ui.txmode = d.v; if (d.v === 'custom' && !ui.txfrom) { ui.txfrom = ui.month + '-01'; ui.txto = today(); } ui.limit = 200; render(); },
+  planmonth: d => { ui.planMonth = addMonths(ui.planMonth + '-01', Number(d.d)).slice(0, 7); ui.planDay = ui.planMonth + '-01'; render(); },
+  plandate: d => { ui.planDay = d.v; render(); },
+  txyear: d => { ui.month = addMonths(ui.month + '-01', 12 * Number(d.d)).slice(0, 7); render(); },
   year: d => { ui.month = addMonths(ui.month + '-01', 12 * Number(d.d)).slice(0, 7); render(); },
   rmode: d => { ui.rmode = d.v; if (d.v === 'custom' && !ui.rfrom) { ui.rfrom = today().slice(0, 8) + '01'; ui.rto = today(); } render(); },
   rtype: d => { ui.rtype = d.v; render(); },
@@ -367,6 +422,15 @@ document.addEventListener('change', e => {
   if (id === 'facc') { ui.acc = value; $('#txlist').innerHTML = txList(); }
   else if (id === 'racc') { ui.racc = value; render(); }
   else if (id === 'rfrom' || id === 'rto') { ui[id] = value; render(); }
+  else if (id === 'txfrom' || id === 'txto') { ui[id] = value; ui.limit = 200; $('#txlist').innerHTML = txList(); }
   else if (id === 'theme') { S.settings.theme = value; applyTheme(); commit(); }
   else if (id === 'remind') { S.settings.remindDays = Number(value); commit(); }
 });
+
+/* Sayısal alanlarda Türkçe binlik ve ondalık ayırıcı */
+document.addEventListener('focusout', e => {
+  const el = e.target;
+  if (!el.matches('input[inputmode="decimal"]') || !el.value.trim()) return;
+  const n = parseNum(el.value);
+  if (Number.isFinite(n)) el.value = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 4 }).format(n);
+}, true);
