@@ -24,7 +24,7 @@ const openDB = () => new Promise((ok, no) => { const r = indexedDB.open('butcem'
 const idbGet = k => new Promise((ok, no) => { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const idbSet = (k, v) => new Promise((ok, no) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => ok(); t.onerror = t.onabort = () => no(t.error); });
 function save() { return idbSet('state', S).catch(e => alert('KAYDEDİLEMEDİ! Telefonda yer açıp tekrar dene. ' + (e && e.message || ''))); }
-function commit(msg) { save(); render(); if (msg) toast(msg); }
+function commit(msg) { save(); if (window.butcemCloudConnected && window.butcemCloud && window.butcemCloud.syncPlans) window.butcemCloud.syncPlans().catch(e => console.error('Bütçem plan eşitleme:', e)); render(); if (msg) toast(msg); }
 let toastT;
 function toast(m) { const el = $('#toast'); el.textContent = m; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2600); }
 function applyTheme() { const t = S.settings.theme; if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; }
