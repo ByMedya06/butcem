@@ -438,6 +438,7 @@ const actions = {
   month: d => { ui.month = addMonths(ui.month + '-01', Number(d.d)).slice(0, 7); render(); },
   txmode: d => { ui.txmode = d.v; if (d.v === 'custom' && !ui.txfrom) { ui.txfrom = ui.month + '-01'; ui.txto = today(); } ui.limit = 200; render(); },
   planmonth: d => { ui.planMonth = addMonths(ui.planMonth + '-01', Number(d.d)).slice(0, 7); ui.planDay = ui.planMonth + '-01'; render(); },
+  plantoday: () => { ui.planMonth = today().slice(0, 7); ui.planDay = today(); render(); },
   plandate: d => { ui.planDay = d.v; render(); },
   txyear: d => { ui.month = addMonths(ui.month + '-01', 12 * Number(d.d)).slice(0, 7); render(); },
   year: d => { ui.month = addMonths(ui.month + '-01', 12 * Number(d.d)).slice(0, 7); render(); },
