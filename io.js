@@ -26,7 +26,7 @@ function restore() {
     let s; try { s = JSON.parse(await file.text()); } catch (e) { s = null; }
     if (!validState(s)) return alert('Bu dosya bir Bütçem yedeği değil veya bozuk.');
     if (!confirm(`Yedekte ${s.tx.length} işlem, ${s.accounts.length} hesap var. Mevcut veriler bununla DEĞİŞTİRİLECEK. Devam?`)) return;
-    await snapshot(); S = s; if (!Array.isArray(S.cardPayments)) S.cardPayments = []; if (!Array.isArray(S.planPayments)) S.planPayments = []; applyTheme(); commit('Yedek geri yüklendi');
+    await snapshot(); S = s; if (!Array.isArray(S.cardPayments)) S.cardPayments = []; if (!Array.isArray(S.planPayments)) S.planPayments = []; for (const t of S.tx) if (t.planId && !t.planPaymentId) { t.planPaymentId = uid(); S.planPayments.push({ ...t, id: uid(), planPaymentId: t.planPaymentId }); } applyTheme(); commit('Yedek geri yüklendi');
   });
 }
 async function undo() {
