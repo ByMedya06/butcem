@@ -81,15 +81,20 @@ function planCalendar() {
   for (const p of S.plans) {
     let k = p.done || 0, d, guard = 0;
     while ((d = occurrence(p, k)) && d <= dayIn(y, m, days) && guard++ < 500) {
-      if (d >= first) counts[d] = (counts[d] || 0) + 1;
+      if (d >= first) {
+        counts[d] ||= { income: 0, expense: 0, transfer: 0 };
+        counts[d][p.type === 'income' ? 'income' : p.type === 'expense' ? 'expense' : 'transfer']++;
+      }
       k++;
     }
   }
   const cells = [];
   for (let i = 0; i < offset; i++) cells.push('<span class="cal-empty"></span>');
   for (let n = 1; n <= days; n++) {
-    const d = y + '-' + pad(m + 1) + '-' + pad(n), count = counts[d] || 0;
-    cells.push(`<button class="cal-day${d === ui.planDay ? ' selected' : ''}${count ? ' has-event' : ''}" data-act="plandate" data-v="${d}"><span>${n}</span>${count ? `<i>${count}</i>` : ''}</button>`);
+    const d = y + '-' + pad(m + 1) + '-' + pad(n), count = counts[d] || {};
+    const marks = [['expense', count.expense], ['income', count.income], ['transfer', count.transfer]]
+      .filter(([, value]) => value).map(([kind, value]) => `<i class="cal-count ${kind}">${value}</i>`).join('');
+    cells.push(`<button class="cal-day${d === ui.planDay ? ' selected' : ''}${marks ? ' has-event' : ''}" data-act="plandate" data-v="${d}"><span>${n}</span>${marks ? `<span class="cal-counts">${marks}</span>` : ''}</button>`);
   }
   return `<div class="calendar"><div class="nav"><button data-act="planmonth" data-d="-1">‹</button><b>${fdate(first, { month: 'long', year: 'numeric' })}</b><button data-act="planmonth" data-d="1">›</button></div><div class="cal-grid">${['Pt','Sa','Ça','Pe','Cu','Ct','Pa'].map(x => `<span class="cal-week">${x}</span>`).join('')}${cells.join('')}</div></div>`;
 }
