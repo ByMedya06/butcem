@@ -231,7 +231,10 @@ const views = {
       <h2>Sıfırlama</h2><div class="card pad"><button class="btn danger" data-act="wipe">Tüm verileri sil</button></div><input type="file" id="file" hidden>`;
   },
   settings() {
-    return back('Ayarlar') + `<div class="card pad">${field('Görünüm', `<select id="theme">${opts([['auto', 'Telefonla aynı'], ['light', 'Açık'], ['dark', 'Koyu'], ['dark-red', 'Koyu gri / kırmızı'], ['midnight-blue', 'Gece mavisi'], ['graphite-orange', 'Grafit / turuncu'], ['forest', 'Zümrüt'], ['plum', 'Erik moru']], S.settings.theme)}</select>`)}${field('Kaç gün önceden hatırlatılsın?', `<select id="remind">${opts([0, 1, 2, 3, 5, 7, 14].map(n => [String(n), n ? n + ' gün' : 'Aynı gün']), String(S.settings.remindDays))}</select>`)}</div><p class="sub" style="margin:14px 4px">Bütçem 1.0 · Veriler yalnızca bu telefonda saklanır; hiçbir yere gönderilmez.</p>`;
+    const cloudReady = !!window.butcemCloudConnected;
+    return back('Ayarlar') + `<div class="card pad">${field('Görünüm', `<select id="theme">${opts([['auto', 'Telefonla aynı'], ['light', 'Açık'], ['dark', 'Koyu'], ['dark-red', 'Koyu gri / kırmızı'], ['midnight-blue', 'Gece mavisi'], ['graphite-orange', 'Grafit / turuncu'], ['forest', 'Zümrüt'], ['plum', 'Erik moru']], S.settings.theme)}</select>`)}${field('Kaç gün önceden hatırlatılsın?', `<select id="remind">${opts([0, 1, 2, 3, 5, 7, 14].map(n => [String(n), n ? n + ' gün' : 'Aynı gün']), String(S.settings.remindDays))}</select>`)}</div>
+      <h2>Bildirim altyapısı</h2><div class="card pad"><p class="sub">${cloudReady ? 'Supabase bağlantısı hazır.' : 'Planlı ödeme bildirimlerini kurmak için güvenli bağlantıyı oluştur.'}</p><button class="btn full" data-act="cloudConnect">${cloudReady ? 'Bağlantıyı yenile / doğrula' : 'Bildirim bağlantısını kur'}</button><p class="sub" style="margin-top:10px">Henüz bildirim gönderilmez. Bir sonraki adımda planları eşitleyip iPhone bildirim iznini etkinleştireceğiz.</p></div>
+      <p class="sub" style="margin:14px 4px">Bütçem 1.1 · Finansal kayıtların bu telefonda kalır. Bildirim altyapısına yalnızca gerekli plan bilgileri gönderilir.</p>`;
   },
   help() {
     const q = (t, b) => `<div class="card pad" style="margin-bottom:10px"><b>${t}</b><p class="sub" style="margin-top:6px">${b}</p></div>`;
