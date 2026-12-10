@@ -385,7 +385,7 @@ const actions = {
   quickmanage: quickEntryManage, quicknew: () => quickEntryForm(), quickedit: d => quickEntryForm(d.id), quickadd: d => quickEntryAdd(d.id),
   homeedit: () => { ui.homeEdit = !ui.homeEdit; render(); },
   homemove: d => {
-    const keys = ['accounts', 'quick', 'upcoming', 'budget'], saved = Array.isArray(S.settings.homeOrder) ? S.settings.homeOrder.filter(k => keys.includes(k)) : [];
+    const keys = ['accounts', 'upcoming', 'budget', 'quick'], saved = Array.isArray(S.settings.homeOrder) ? S.settings.homeOrder.filter(k => keys.includes(k)) : [];
     const order = [...saved, ...keys.filter(k => !saved.includes(k))], i = order.indexOf(d.key), j = i + Number(d.d);
     if (i < 0 || j < 0 || j >= order.length) return;
     [order[i], order[j]] = [order[j], order[i]]; S.settings.homeOrder = order; commit('Özet sırası kaydedildi');
@@ -426,3 +426,11 @@ document.addEventListener('change', e => {
   else if (id === 'theme') { S.settings.theme = value; applyTheme(); commit(); }
   else if (id === 'remind') { S.settings.remindDays = Number(value); commit(); }
 });
+
+/* Sayısal alanlarda Türkçe binlik ve ondalık ayırıcı */
+document.addEventListener('focusout', e => {
+  const el = e.target;
+  if (!el.matches('input[inputmode="decimal"]') || !el.value.trim()) return;
+  const n = parseNum(el.value);
+  if (Number.isFinite(n)) el.value = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 4 }).format(n);
+}, true);
