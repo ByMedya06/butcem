@@ -13,7 +13,7 @@ const edit = v => v || v === 0 ? String(rnd(v, 6)).replace('.', ',') : '';
 const fdate = (s, o = { day: 'numeric', month: 'short', year: 'numeric' }) => parseD(s).toLocaleDateString('tr-TR', o);
 const opts = (list, sel) => list.map(([v, t]) => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(t)}</option>`).join('');
 const accOpts = (sel, filter = () => true) => opts(S.accounts.filter(a => (!a.archived || a.id === sel) && filter(a)).map(a => [a.id, `${a.name} (${SYM[a.currency]})`]), sel);
-const catOpts = (kind, sel) => opts([['', 'Kategorisiz'], ...S.categories.filter(c => c.kind === kind).map(c => [c.id, `${c.icon} ${c.name}`])], sel);
+const catOpts = (kind, sel) => opts([['', ''], ...S.categories.filter(c => c.kind === kind).map(c => [c.id, `${c.icon} ${c.name}`])], sel);
 const field = (label, html) => `<label>${label}</label>${html}`;
 
 const ui = { tab: 'home', sub: null, homeEdit: false, month: today().slice(0, 7), planMonth: today().slice(0, 7), planDay: today(), q: '', ttype: '', min: '', max: '', acc: '', limit: 200, txmode: 'month', txfrom: '', txto: '', rtype: 'expense', rmode: 'month', rfrom: '', rto: '', racc: '' };
@@ -44,11 +44,12 @@ function txRow(t) {
   const a = accById(t.accountId) || { name: '?', currency: 'TRY' }, b = accById(t.toAccountId), c = catById(t.categoryId);
   const sign = t.type === 'income' || t.type === 'debtin' ? 1 : t.type === 'transfer' ? 0 : -1;
   const title = t.type === 'transfer' ? `${a.name} → ${b ? b.name : '?'}` : c ? c.name : t.type.startsWith('debt') ? TYPE_NAME[t.type] : 'Kategorisiz';
+  const titleClass = t.type === 'income' ? 'tx-category income-category' : t.type === 'expense' ? 'tx-category expense-category' : '';
   const icon = t.type === 'transfer' ? '🔄' : c ? c.icon : t.type.startsWith('debt') ? '🤝' : '•';
   const account = t.type === 'transfer' ? '' : a.name;
   const meta = [t.inst ? `Taksit ${t.inst.i}/${t.inst.n}` : '', t.date > today() ? 'İleri tarihli' : ''].filter(Boolean).join(' · ');
   const extra = t.type === 'transfer' && b && b.currency !== a.currency ? `<div class="sub">${money(t.toAmount, b.currency)}</div>` : '';
-  return `<button class="row tx-row" data-act="tx" data-id="${esc(t.id)}"><span class="ic">${esc(icon)}</span><span class="grow tx-copy"><b>${esc(title)}</b>${account ? `<span class="tx-account">${esc(account)}</span>` : ''}${t.note ? `<span class="tx-note">${esc(t.note)}</span>` : ''}${meta ? `<span class="sub">${esc(meta)}</span>` : ''}</span><span class="amt ${sign > 0 ? 'in' : sign < 0 ? 'out' : 'tr'}">${sign > 0 ? '+' : sign < 0 ? '−' : ''}${money(t.amount, a.currency)}${extra}</span></button>`;
+  return `<button class="row tx-row" data-act="tx" data-id="${esc(t.id)}"><span class="ic">${esc(icon)}</span><span class="grow tx-copy"><b class="${titleClass}">${esc(title)}</b>${account ? `<span class="tx-account">${esc(account)}</span>` : ''}${t.note ? `<span class="tx-note">${esc(t.note)}</span>` : ''}${meta ? `<span class="sub">${esc(meta)}</span>` : ''}</span><span class="amt ${sign > 0 ? 'in' : sign < 0 ? 'out' : 'tr'}">${sign > 0 ? '+' : sign < 0 ? '−' : ''}${money(t.amount, a.currency)}${extra}</span></button>`;
 }
 const sortTx = l => l.sort((a, b) => b.date.localeCompare(a.date) || (b.created || 0) - (a.created || 0));
 function dueRow(u) {
@@ -225,7 +226,7 @@ const views = {
       <h2>Sıfırlama</h2><div class="card pad"><button class="btn danger" data-act="wipe">Tüm verileri sil</button></div><input type="file" id="file" hidden>`;
   },
   settings() {
-    return back('Ayarlar') + `<div class="card pad">${field('Görünüm', `<select id="theme">${opts([['auto', 'Telefonla aynı'], ['light', 'Açık'], ['dark', 'Koyu'], ['dark-red', 'Koyu gri / kırmızı']], S.settings.theme)}</select>`)}${field('Kaç gün önceden hatırlatılsın?', `<select id="remind">${opts([0, 1, 2, 3, 5, 7, 14].map(n => [String(n), n ? n + ' gün' : 'Aynı gün']), String(S.settings.remindDays))}</select>`)}</div><p class="sub" style="margin:14px 4px">Bütçem 1.0 · Veriler yalnızca bu telefonda saklanır; hiçbir yere gönderilmez.</p>`;
+    return back('Ayarlar') + `<div class="card pad">${field('Görünüm', `<select id="theme">${opts([['auto', 'Telefonla aynı'], ['light', 'Açık'], ['dark', 'Koyu'], ['dark-red', 'Koyu gri / kırmızı'], ['midnight-blue', 'Gece mavisi'], ['graphite-orange', 'Grafit / turuncu'], ['forest', 'Zümrüt'], ['plum', 'Erik moru']], S.settings.theme)}</select>`)}${field('Kaç gün önceden hatırlatılsın?', `<select id="remind">${opts([0, 1, 2, 3, 5, 7, 14].map(n => [String(n), n ? n + ' gün' : 'Aynı gün']), String(S.settings.remindDays))}</select>`)}</div><p class="sub" style="margin:14px 4px">Bütçem 1.0 · Veriler yalnızca bu telefonda saklanır; hiçbir yere gönderilmez.</p>`;
   },
   help() {
     const q = (t, b) => `<div class="card pad" style="margin-bottom:10px"><b>${t}</b><p class="sub" style="margin-top:6px">${b}</p></div>`;
