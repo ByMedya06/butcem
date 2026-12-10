@@ -16,7 +16,7 @@ const accOpts = (sel, filter = () => true) => opts(S.accounts.filter(a => (!a.ar
 const catOpts = (kind, sel) => opts([['', 'Kategorisiz'], ...S.categories.filter(c => c.kind === kind).map(c => [c.id, `${c.icon} ${c.name}`])], sel);
 const field = (label, html) => `<label>${label}</label>${html}`;
 
-const ui = { tab: 'home', sub: null, month: today().slice(0, 7), q: '', ttype: '', min: '', max: '', acc: '', limit: 200, txmode: 'month', txfrom: '', txto: '', rtype: 'expense', rmode: 'month', rfrom: '', rto: '', racc: '' };
+const ui = { tab: 'home', sub: null, month: today().slice(0, 7), planMonth: today().slice(0, 7), planDay: today(), q: '', ttype: '', min: '', max: '', acc: '', limit: 200, txmode: 'month', txfrom: '', txto: '', rtype: 'expense', rmode: 'month', rfrom: '', rto: '', racc: '' };
 
 /* ---------- Depolama ---------- */
 let db;
@@ -74,6 +74,28 @@ function budgetRow({ b, c, spent }) {
 function monthNav() {
   return `<div class="nav"><button data-act="month" data-d="-1" aria-label="Önceki ay">‹</button><b>${fdate(ui.month + '-01', { month: 'long', year: 'numeric' })}</b><button data-act="month" data-d="1" aria-label="Sonraki ay">›</button></div>`;
 }
+function planCalendar() {
+  const first = ui.planMonth + '-01', start = parseD(first), y = start.getFullYear(), m = start.getMonth();
+  const days = dim(y, m), offset = (start.getDay() + 6) % 7, counts = {};
+  for (const p of S.plans) {
+    let k = p.done || 0, d, guard = 0;
+    while ((d = occurrence(p, k)) && d <= dayIn(y, m, days) && guard++ < 500) {
+      if (d >= first) counts[d] = (counts[d] || 0) + 1;
+      k++;
+    }
+  }
+  const cells = [];
+  for (let i = 0; i < offset; i++) cells.push('<span class="cal-empty"></span>');
+  for (let n = 1; n <= days; n++) {
+    const d = y + '-' + pad(m + 1) + '-' + pad(n), count = counts[d] || 0;
+    cells.push(`<button class="cal-day${d === ui.planDay ? ' selected' : ''}${count ? ' has-event' : ''}" data-act="plandate" data-v="${d}"><span>${n}</span>${count ? `<i>${count}</i>` : ''}</button>`);
+  }
+  return `<div class="calendar"><div class="nav"><button data-act="planmonth" data-d="-1">‹</button><b>${fdate(first, { month: 'long', year: 'numeric' })}</b><button data-act="planmonth" data-d="1">›</button></div><div class="cal-grid">${['Pt','Sa','Ça','Pe','Cu','Ct','Pa'].map(x => `<span class="cal-week">${x}</span>`).join('')}${cells.join('')}</div></div>`;
+}
+function quickEntryButtons() {
+  const list = S.settings.quickEntries || [];
+  return `<h2>Hızlı girişler <button class="link" data-act="quickmanage">Düzenle</button></h2>${list.length ? `<div class="quick-grid">${list.map(q => `<button class="quick-entry" data-act="quickadd" data-id="${esc(q.id)}"><b>${esc(q.name)}</b><span>${money(q.amount, (accById(q.accountId) || {}).currency || 'TRY')}</span></button>`).join('')}</div>` : empty('Sık yaptığın gelir ve giderleri tek dokunuşla kaydetmek için hızlı giriş ekle.')}`;
+}
 const header = (t, right = '') => `<div class="top"><h1>${t}</h1>${right}</div>`;
 const back = t => header(t, '<button class="link" data-act="back">‹ Geri</button>');
 
@@ -95,6 +117,7 @@ const views = {
         <button class="row" data-act="rates"><span class="ic">2</span><span class="grow"><b>Kurları gir</b><span class="sub">Dolar, euro, gram altın</span></span>›</button>
         <button class="row" data-act="newtx"><span class="ic">3</span><span class="grow"><b>İlk işlemini ekle</b><span class="sub">Alttaki + düğmesi</span></span>›</button></div>` : '') +
       `<h2>Varlıklar <button class="link" data-act="go" data-v="accounts">Yönet</button></h2><div class="card">${accs.map(a => accRow(a, s)).join('') || '<div class="empty">Hesap yok.</div>'}</div>` +
+      quickEntryButtons() +
       `<h2>Yaklaşan ödemeler <button class="link" data-act="go" data-v="upcoming">Tümü</button></h2>${up.length ? `<div class="card">${up.slice(0, 6).map(dueRow).join('')}</div>` : empty('30 gün içinde planlı ödeme yok.')}` +
       (b.length ? `<h2>Bütçe <button class="link" data-act="go" data-v="budgets">Tümü</button></h2><div class="card">${b.map(budgetRow).join('')}</div>` : '');
   },
@@ -149,7 +172,12 @@ const views = {
   },
   plans() {
     const l = [...S.plans].sort((a, b) => (nextDate(a) || '9999').localeCompare(nextDate(b) || '9999'));
-    return back('Planlar') + `<button class="btn full" data-act="plan">Plan ekle</button><button class="btn sec full" data-act="ics">🔔 iPhone Takvimi'ne hatırlatıcı aktar</button><h2>Tüm planlar</h2>` +
+    const dayPlans = S.plans.filter(p => {
+      let k = p.done || 0, d, guard = 0;
+      while ((d = occurrence(p, k)) && d <= ui.planDay && guard++ < 500) { if (d === ui.planDay) return true; k++; }
+      return false;
+    });
+    return back('Planlar') + planCalendar() + `<h2>${fdate(ui.planDay)} · ${dayPlans.length} plan</h2>${dayPlans.length ? `<div class="card">${dayPlans.map(p => { const a = accById(p.accountId) || { currency: 'TRY' }; return `<button class="row" data-act="plan" data-id="${esc(p.id)}"><span class="ic">🗓️</span><span class="grow"><b>${esc(p.name)}</b><span class="sub">${FREQ[p.freq]}</span></span><span class="amt">${money(p.amount, a.currency)}</span></button>`; }).join('')}</div>` : empty('Bu tarihte planlı ödeme yok.')}<button class="btn full" data-act="plan">Plan ekle</button><button class="btn sec full" data-act="ics">🔔 iPhone Takvimi'ne hatırlatıcı aktar</button><h2>Tüm planlar</h2>` +
       (l.length ? `<div class="card">${l.map(p => { const d = nextDate(p), a = accById(p.accountId) || { currency: 'TRY' }; return `<button class="row" data-act="plan" data-id="${esc(p.id)}"><span class="ic">${p.freq === 'once' ? '📌' : '🔁'}</span><span class="grow"><b>${esc(p.name)}</b><span class="sub">${FREQ[p.freq]}${p.every > 1 ? ' (her ' + p.every + ')' : ''} · ${d ? 'Sıradaki ' + fdate(d) : 'Tamamlandı'}${p.auto ? ' · Otomatik' : ''}</span></span><span class="amt ${p.type === 'income' ? 'in' : p.type === 'transfer' ? 'tr' : 'out'}">${money(p.amount, a.currency)}</span></button>`; }).join('')}</div>` : empty('Kira, fatura, abonelik veya ileri tarihli ödeme ekle.'));
   },
   debts() {
