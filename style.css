@@ -136,8 +136,8 @@ input,select,textarea{font-size:16px!important;}
 .tx-category.income-category{color:var(--in);}
 .tx-category.expense-category{color:var(--out);}
 
-/* Plan takviminde Bugün: ayrı satırda, sol kenara hizalı ve renksiz */
+/* Plan takviminde Bugün: solda, taşma ve tema renginden bağımsız */
 .calendar .nav{gap:6px;min-width:0}
 .calendar .nav b{flex:1;min-width:0;text-align:center;font-size:15px;white-space:nowrap}
-.plan-calendar-actions{display:flex;justify-content:flex-start;margin:0 0 8px;padding:0}
-.plan-calendar-actions button{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:58px;min-width:58px;height:30px;margin:0;padding:0 4px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);font:600 12px/1 -apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;white-space:nowrap;box-shadow:none}
+.plan-calendar-actions{display:flex!important;justify-content:flex-start!important;align-items:center;width:100%;max-width:100%;min-width:0;overflow:hidden;margin:0 0 8px;padding:0}
+.plan-calendar-actions button{appearance:none!important;-webkit-appearance:none!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 auto!important;width:auto!important;min-width:0!important;max-width:100%!important;height:30px!important;margin:0!important;padding:0 8px!important;border:0!important;border-radius:6px!important;background:none!important;background-color:transparent!important;color:var(--ink)!important;font:600 13px/1 -apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif!important;white-space:nowrap!important;box-shadow:none!important;text-shadow:none!important;}
