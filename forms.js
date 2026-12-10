@@ -47,6 +47,7 @@ function txForm(init = {}, ctx = {}) {
       const n = { id: t.id || uid(), created: t.created || Date.now(), type, date, amount, accountId: a.id, note: $('#note', p).value.trim(), categoryId: type === 'transfer' ? '' : $('#cat', p).value };
       if (t.planId) n.planId = t.planId;
       if (t.inst) n.inst = t.inst;
+      if (t.cardPaymentId) n.cardPaymentId = t.cardPaymentId;
       if (type === 'transfer') {
         const b = accById($('#to', p).value);
         if (b.id === a.id) return toast('Kaynak ve hedef hesap aynı olamaz');
@@ -54,10 +55,19 @@ function txForm(init = {}, ctx = {}) {
         n.toAmount = a.currency === b.currency ? amount : amountOf($('#toamt', p), 'Hedef miktar', b.currency);
         if (n.toAmount === null) return;
         deriveRate(n);
-      } else if (a.currency !== 'TRY') {
+      } else if (t.cardPaymentId) {
+        return toast('Kredi kartı ödeme hareketinin türü transfer olarak kalmalı.');
+      }
+      if (t.cardPaymentId && (!accById(n.toAccountId) || accById(n.toAccountId).type !== 'card')) return toast('Kredi kartı ödeme kaydının hedefi kredi kartı olmalı.');
+      if (a.currency !== 'TRY') {
         const r = parseNum($('#rate', p).value);
         if (!(r > 0)) return toast('Kur gir');
         n.rate = r;
+      }
+      if (t.cardPaymentId) {
+        const payment = { id: t.cardPaymentId, cardId: n.toAccountId, fromAccountId: n.accountId, date: n.date, amount: n.amount, toAmount: n.toAmount ?? n.amount };
+        const pi = (S.cardPayments || (S.cardPayments = [])).findIndex(x => x.id === payment.id);
+        if (pi >= 0) S.cardPayments[pi] = payment; else S.cardPayments.push(payment);
       }
       const inst = $('#winst', p).hidden ? 1 : Number($('#inst', p).value);
       if (ctx.planId) {
@@ -75,7 +85,7 @@ function txForm(init = {}, ctx = {}) {
       closeSheet(); commit('Kaydedildi');
     };
     if (!isNew) {
-      $('#copy', p).onclick = () => { const c = { ...t, date: today() }; delete c.id; delete c.created; delete c.inst; delete c.planId; txForm(c); };
+      $('#copy', p).onclick = () => { const c = { ...t, date: today() }; delete c.id; delete c.created; delete c.inst; delete c.planId; delete c.cardPaymentId; txForm(c); };
       $('#del', p).onclick = () => {
         if (!confirm('Bu işlem silinsin mi?')) return;
         if (t.inst && confirm('Bu taksitli alışverişin TÜM taksitleri silinsin mi?\n(İptal: yalnızca bu taksit)')) S.tx = S.tx.filter(x => !(x.inst && x.inst.group === t.inst.group));
@@ -373,7 +383,7 @@ function payCard(id) {
   const a = accById(id), c = cardInfo(a);
   const from = S.accounts.find(x => !x.archived && x.type === 'bank' && x.currency === a.currency) || S.accounts.find(x => !x.archived && x.id !== id);
   if (!from) return toast('Ödeme yapılacak bir hesap ekle');
-  txForm({ type: 'transfer', accountId: from.id, toAccountId: id, amount: c.remaining || c.debt || undefined, toAmount: c.remaining || c.debt || undefined, note: a.name + ' ödemesi' });
+  txForm({ type: 'transfer', accountId: from.id, toAccountId: id, amount: c.remaining || c.debt || undefined, toAmount: c.remaining || c.debt || undefined, note: a.name + ' ödemesi', cardPaymentId: uid() });
 }
 
 const actions = {
