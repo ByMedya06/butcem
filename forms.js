@@ -199,6 +199,7 @@ function planForm(id) {
     <div id="wtoamt">${field('Hedefe geçen miktar', `<input id="toamt" inputmode="decimal" value="${edit(p0.toAmount)}">`)}</div>
     <div id="wcat">${field('Kategori', '<select id="cat"></select>')}</div>
     <div class="two"><div>${field('Tekrar', `<select id="freq">${opts(Object.entries(FREQ), p0.freq)}</select>`)}</div><div id="wevery">${field('Kaç dönemde bir', `<input id="every" inputmode="numeric" value="${p0.every || 1}">`)}</div></div>
+    <label class="check" id="monthendwrap"><input type="checkbox" id="monthend"${p0.monthEnd ? ' checked' : ''}> Ayın son günü</label>
     ${field(old ? 'Sıradaki tarih' : 'İlk tarih', `<input type="date" id="date" value="${next}">`)}
     <div class="two" id="wend"><div>${field('Bitiş (isteğe bağlı)', `<input type="date" id="end" value="${p0.end || ''}">`)}</div><div>${field('Kalan tekrar sayısı', `<input id="count" inputmode="numeric" placeholder="Sınırsız" value="${left}">`)}</div></div>
     <label class="check"><input type="checkbox" id="auto"${p0.auto ? ' checked' : ''}> Vakti gelince otomatik kaydet</label>
@@ -208,6 +209,7 @@ function planForm(id) {
       $('#c1', p).textContent = '(' + SYM[a.currency] + ')';
       $('#wto', p).hidden = !tr; $('#wcat', p).hidden = tr; $('#wtoamt', p).hidden = !(tr && a.currency !== b.currency);
       $('#wevery', p).hidden = once; $('#wend', p).hidden = once;
+      $('#monthendwrap', p).hidden = $('#freq', p).value !== 'monthly';
       if (!tr) $('#cat', p).innerHTML = catOpts(type, $('#cat', p).value || p0.categoryId);
     };
     ['#type', '#acc', '#to', '#freq'].forEach(s => $(s, p).onchange = sync); sync();
@@ -217,7 +219,7 @@ function planForm(id) {
       const date = $('#date', p).value, name = $('#name', p).value.trim(), freq = $('#freq', p).value;
       if (!name) return toast('Plan adı gir');
       if (!date) return toast('Tarih seç');
-      const n = { id: id || uid(), name, type, amount, accountId: a.id, categoryId: type === 'transfer' ? '' : $('#cat', p).value, note: p0.note || '', freq, every: Math.max(1, parseInt($('#every', p).value) || 1), end: freq === 'once' ? '' : $('#end', p).value, auto: $('#auto', p).checked };
+      const n = { id: id || uid(), name, type, amount, accountId: a.id, categoryId: type === 'transfer' ? '' : $('#cat', p).value, note: p0.note || '', freq, every: Math.max(1, parseInt($('#every', p).value) || 1), monthEnd: freq === 'monthly' && $('#monthend', p).checked, end: freq === 'once' ? '' : $('#end', p).value, auto: $('#auto', p).checked };
       if (type === 'transfer') {
         const b = accById($('#to', p).value);
         if (a.id === b.id) return toast('Hesaplar aynı olamaz');
