@@ -26,6 +26,7 @@ create table if not exists public.reminder_plans (
   user_id uuid not null references auth.users(id) on delete cascade,
   plan_id text not null,
   title text not null,
+  start_date date not null,
   due_date date not null,
   frequency text not null check (frequency in ('once', 'daily', 'weekly', 'monthly', 'yearly')),
   every_n integer not null default 1 check (every_n between 1 and 365),
