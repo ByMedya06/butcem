@@ -117,7 +117,7 @@ function linkedTx(t) {
 
 function accountForm(id) {
   const a = id ? accById(id) : { type: 'bank', currency: 'TRY', icon: '🏦', opening: 0, openingRate: 0, limit: 0, cutDay: 1, dueDay: 10 };
-  const used = id && (S.tx.some(t => t.accountId === id || t.toAccountId === id) || S.plans.some(p => p.accountId === id || p.toAccountId === id) || (S.cardPayments || []).some(p => p.cardId === id || p.fromAccountId === id));
+  const used = id && (S.tx.some(t => t.accountId === id || t.toAccountId === id) || S.plans.some(p => p.accountId === id || p.toAccountId === id) || (S.cardPayments || []).some(p => p.cardId === id || p.fromAccountId === id) || (S.planPayments || []).some(p => p.accountId === id || p.toAccountId === id));
   const days = sel => opts(Array.from({ length: 31 }, (_, i) => [String(i + 1), String(i + 1)]), String(sel));
   const card = a.type === 'card' && id ? cardInfo(a) : null;
   sheet(id ? 'Hesabı düzenle' : 'Yeni hesap', `
@@ -163,6 +163,7 @@ function removeAccount(id, target) {
     accById(target).opening += moved.opening;
     for (const x of [...S.tx, ...S.plans]) { if (x.accountId === id) x.accountId = target; if (x.toAccountId === id) x.toAccountId = target; }
     for (const p of (S.cardPayments || [])) { if (p.fromAccountId === id) p.fromAccountId = target; if (p.cardId === id) p.cardId = target; }
+    for (const p of (S.planPayments || [])) { if (p.accountId === id) p.accountId = target; if (p.toAccountId === id) p.toAccountId = target; }
     S.cardPayments = (S.cardPayments || []).filter(p => p.fromAccountId !== p.cardId);
     S.tx = S.tx.filter(t => !(t.type === 'transfer' && t.accountId === t.toAccountId));
     S.plans = S.plans.filter(t => !(t.type === 'transfer' && t.accountId === t.toAccountId));
@@ -170,6 +171,7 @@ function removeAccount(id, target) {
     const gone = new Set(S.tx.filter(t => t.accountId === id || t.toAccountId === id).map(t => t.id));
     S.tx = S.tx.filter(t => !gone.has(t.id));
     S.cardPayments = (S.cardPayments || []).filter(p => p.cardId !== id && p.fromAccountId !== id);
+    S.planPayments = (S.planPayments || []).filter(p => p.accountId !== id && p.toAccountId !== id);
     S.plans = S.plans.filter(t => t.accountId !== id && t.toAccountId !== id);
     for (const d of S.debts) d.payments.forEach(p => { if (gone.has(p.txId)) p.txId = ''; });
   }
