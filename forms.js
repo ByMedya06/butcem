@@ -10,14 +10,14 @@ function txForm(init = {}, ctx = {}) {
   const noteSuggestions = [...new Set([...S.tx].sort((a, b) => (b.created || 0) - (a.created || 0)).map(x => String(x.note || '').trim()).filter(Boolean))].slice(0, 40);
   sheet(isNew ? 'Yeni işlem' : 'İşlemi düzenle', `
     <div class="seg" id="ftype">${['expense', 'income', 'transfer'].map(k => `<button type="button" data-k="${k}">${TYPE_NAME[k]}</button>`).join('')}</div>
-    <label>Tutar <span id="c1"></span></label><input class="money" id="amt" inputmode="decimal" placeholder="0,00" value="${edit(t.amount)}">
-    ${field('Hesap', `<select id="acc">${accOpts(t.accountId)}</select>`)}
+    <div class="two tx-main-row"><div><label>Tutar <span id="c1"></span></label><input class="money" id="amt" inputmode="decimal" placeholder="0,00" value="${edit(t.amount)}"></div>
+    <div id="wcat">${field('Kategori', '<select id="cat"></select>')}</div></div>
+    <div class="two tx-account-row"><div>${field('Hesap', `<select id="acc">${accOpts(t.accountId)}</select>`)}</div>
+    <div id="winst">${field('Taksit sayısı', `<select id="inst">${opts([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 24, 36].map(n => [String(n), n === 1 ? 'Tek çekim' : n + ' taksit']), '1')}</select>`)}<p class="sub">Toplam tutar girilir.</p></div></div>
     <div id="wto">${field('Hedef hesap', `<select id="to">${accOpts(t.toAccountId || (S.accounts.find(a => !a.archived && a.id !== t.accountId) || {}).id)}</select>`)}</div>
     <div id="wtoamt"><label>Hedefe geçen miktar <span id="c2"></span></label><input id="toamt" inputmode="decimal" value="${edit(t.toAmount)}"></div>
-    <div id="wcat">${field('Kategori', '<select id="cat"></select>')}</div>
     <div id="wrate">${field('Kur (1 birim kaç ₺)', `<input id="rate" inputmode="decimal" value="${edit(t.rate)}">`)}</div>
     ${field('Tarih', `<input type="date" id="date" value="${t.date}">`)}
-    <div id="winst">${field('Taksit sayısı', `<select id="inst">${opts([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 24, 36].map(n => [String(n), n === 1 ? 'Tek çekim' : n + ' taksit']), '1')}</select>`)}<p class="sub">Tutar toplam alışveriş tutarıdır.</p></div>
     ${field('Not', `<input id="note" list="note-suggestions" value="${esc(t.note)}" placeholder="İsteğe bağlı">`)}
     <datalist id="note-suggestions">${noteSuggestions.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
     <button class="btn full" id="ok">Kaydet</button>${isNew ? '' : '<button class="btn sec full" id="copy">Kopyasını oluştur</button><button class="btn danger full" id="del">Sil</button>'}`, p => {
