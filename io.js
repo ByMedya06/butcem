@@ -302,6 +302,11 @@ async function start() {
   applyTheme();
   const n = runAuto(); if (n) save();
   render();
+  if (window.butcemCloud) {
+    window.butcemCloud.connect()
+      .then(() => window.butcemCloud.syncPlans())
+      .catch(e => console.error('Bütçem başlangıç eşitlemesi:', e));
+  }
   if (n) toast(n + ' planlı işlem otomatik kaydedildi');
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
