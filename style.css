@@ -69,7 +69,8 @@ table.prev{width:100%;border-collapse:collapse;font-size:12px}table.prev td{bord
 /* İşlem formu: alanlar daha dengeli, not satırı kompakt */
 .tx-main-row,.tx-account-row{align-items:end;gap:10px}
 .tx-main-row:has(#wcat[hidden]),.tx-account-row:has(#winst[hidden]){grid-template-columns:1fr}
-.tx-main-row .money{font-size:25px;padding:11px 8px}
+.tx-main-row>div:first-child label{text-align:center}
+.tx-main-row>div:first-child input.money{display:block;width:70%;margin:0 auto;font-size:25px;padding:11px 8px}
 .tx-account-row .sub{font-size:11px;margin:2px 2px 0}
 .tx-row{align-items:center}
 .tx-copy{display:flex;flex-direction:column;gap:2px}
@@ -85,8 +86,11 @@ table.prev{width:100%;border-collapse:collapse;font-size:12px}table.prev td{bord
 .cal-week{text-align:center;color:var(--mut);font-size:11px;padding:4px 0}
 .cal-day,.cal-empty{min-height:42px;border:0;border-radius:10px;background:transparent;color:var(--ink);font:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
 .cal-day.selected{background:var(--brand);color:#fff}
-.cal-day.has-event i{font-size:9px;line-height:12px;font-style:normal;color:var(--brand);font-weight:800}
-.cal-day.selected i{color:#fff}
+.cal-day.has-event .cal-counts{display:flex;align-items:center;justify-content:center;gap:3px;min-height:12px}
+.cal-day.has-event .cal-count{font-size:9px;line-height:12px;font-style:normal;font-weight:800}
+.cal-day.has-event .cal-count.expense{color:#e35b66}
+.cal-day.has-event .cal-count.income{color:#279b68}
+.cal-day.has-event .cal-count.transfer{color:var(--tr)}
 
 .home-tile h2{gap:8px}
 .tile-move{display:inline-flex;gap:4px;margin-left:auto}
@@ -103,11 +107,31 @@ table.prev{width:100%;border-collapse:collapse;font-size:12px}table.prev td{bord
 input,select,textarea{font-size:16px!important;}
 
 /* İşlem türleri ve kategori renkleri */
-#ftype button[data-k="expense"]{color:#ff626d;}
-#ftype button[data-k="income"]{color:#70d3a0;}
-#ftype button[data-k="transfer"]{color:#171719;}
-#ftype button[data-k="expense"].on{background:#48252d;color:#ff7b84;}
-#ftype button[data-k="income"].on{background:#203d30;color:#80e0ad;}
-#ftype button[data-k="transfer"].on{background:#d5d5d8;color:#171719;}
+#ftype button{font-size:15px;font-weight:800;letter-spacing:.01em;transition:background .15s ease,color .15s ease}
+#ftype button[data-k="expense"]{color:#d95b66;}
+#ftype button[data-k="income"]{color:#268b5b;}
+#ftype button[data-k="transfer"]{color:#55545b;}
+#ftype button[data-k="expense"].on{background:#f8e3e5;color:#c94b57;}
+#ftype button[data-k="income"].on{background:#e1f3e9;color:#20794f;}
+#ftype button[data-k="transfer"].on{background:#e4e3e6;color:#3e3d43;}
+#ftype button:active{filter:brightness(.96)}
+:root[data-theme=dark] #ftype button[data-k="expense"].on,
+:root[data-theme=dark-red] #ftype button[data-k="expense"].on,
+:root[data-theme=midnight-blue] #ftype button[data-k="expense"].on,
+:root[data-theme=graphite-orange] #ftype button[data-k="expense"].on,
+:root[data-theme=forest] #ftype button[data-k="expense"].on,
+:root[data-theme=plum] #ftype button[data-k="expense"].on{background:#59343a;color:#ff9aa1}
+:root[data-theme=dark] #ftype button[data-k="income"].on,
+:root[data-theme=dark-red] #ftype button[data-k="income"].on,
+:root[data-theme=midnight-blue] #ftype button[data-k="income"].on,
+:root[data-theme=graphite-orange] #ftype button[data-k="income"].on,
+:root[data-theme=forest] #ftype button[data-k="income"].on,
+:root[data-theme=plum] #ftype button[data-k="income"].on{background:#294b3b;color:#9be3bb}
+:root[data-theme=dark] #ftype button[data-k="transfer"].on,
+:root[data-theme=dark-red] #ftype button[data-k="transfer"].on,
+:root[data-theme=midnight-blue] #ftype button[data-k="transfer"].on,
+:root[data-theme=graphite-orange] #ftype button[data-k="transfer"].on,
+:root[data-theme=forest] #ftype button[data-k="transfer"].on,
+:root[data-theme=plum] #ftype button[data-k="transfer"].on{background:#414149;color:#f0eff2;}
 .tx-category.income-category{color:var(--in);}
 .tx-category.expense-category{color:var(--out);}
