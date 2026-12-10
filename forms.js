@@ -105,6 +105,13 @@ function txForm(init = {}, ctx = {}) {
           const pi = (S.cardPayments || (S.cardPayments = [])).findIndex(x => x.id === id);
           if (pi >= 0) S.cardPayments[pi] = payment; else S.cardPayments.push(payment);
         }
+        // Planlı ödeme hareketi silinse de ödeme defterinde kalmalı.
+        if (t.planId || t.planPaymentId) {
+          const id = t.planPaymentId || uid();
+          t.planPaymentId = id;
+          const pi = (S.planPayments || (S.planPayments = [])).findIndex(x => x.planPaymentId === id);
+          if (pi < 0) (S.planPayments || (S.planPayments = [])).push({ ...t, id: uid(), planPaymentId: id });
+        }
         if (t.inst && confirm('Bu taksitli alışverişin TÜM taksitleri silinsin mi?\n(İptal: yalnızca bu taksit)')) S.tx = S.tx.filter(x => !(x.inst && x.inst.group === t.inst.group));
         else S.tx = S.tx.filter(x => x.id !== t.id);
         closeSheet(); commit('Silindi');
