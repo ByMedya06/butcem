@@ -91,7 +91,8 @@ table.prev{width:100%;border-collapse:collapse;font-size:12px}table.prev td{bord
 
 /* Özet kutuları kendi içinde kaydırılır */
 .home-scroll{max-height:228px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
-.upcoming-scroll,.budget-scroll{max-height:228px;}
+ .upcoming-scroll{max-height:204px;}
+.budget-scroll{max-height:228px;}
 .big-balance{font-size:25px;font-weight:750;letter-spacing:-.02em;margin:4px 0;overflow-wrap:anywhere;}
 .tx-copy b{font-size:16px;}
 .tx-account{font-size:14px;font-style:italic;font-weight:500;line-height:1.25;}
