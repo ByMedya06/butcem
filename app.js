@@ -16,7 +16,7 @@ const accOpts = (sel, filter = () => true) => opts(S.accounts.filter(a => (!a.ar
 const catOpts = (kind, sel) => opts([['', 'Kategorisiz'], ...S.categories.filter(c => c.kind === kind).map(c => [c.id, `${c.icon} ${c.name}`])], sel);
 const field = (label, html) => `<label>${label}</label>${html}`;
 
-const ui = { tab: 'home', sub: null, month: today().slice(0, 7), q: '', ttype: '', min: '', max: '', acc: '', limit: 200, rtype: 'expense', rmode: 'month', rfrom: '', rto: '', racc: '' };
+const ui = { tab: 'home', sub: null, month: today().slice(0, 7), q: '', ttype: '', min: '', max: '', acc: '', limit: 200, txmode: 'month', txfrom: '', txto: '', rtype: 'expense', rmode: 'month', rfrom: '', rto: '', racc: '' };
 
 /* ---------- Depolama ---------- */
 let db;
@@ -101,11 +101,15 @@ const views = {
       (b.length ? `<h2>Bütçe <button class="link" data-act="go" data-v="budgets">Tümü</button></h2><div class="card">${b.map(budgetRow).join('')}</div>` : '');
   },
   txs() {
+    const period = ui.txmode === 'month' ? monthNav() : ui.txmode === 'year'
+      ? `<div class="nav"><button data-act="txyear" data-d="-1">‹</button><b>${ui.month.slice(0, 4)}</b><button data-act="txyear" data-d="1">›</button></div>`
+      : ui.txmode === 'custom' ? `<div class="two" style="margin:8px 0 12px"><div>${field('Başlangıç', `<input type="date" id="txfrom" value="${ui.txfrom}">`)}</div><div>${field('Bitiş', `<input type="date" id="txto" value="${ui.txto}">`)}</div></div>` : '';
     return header('İşlemler') +
       `<input id="q" type="search" placeholder="İşlem veya tutar ara (örn. market, 1.250,50)" value="${esc(ui.q)}">
       <div class="two" style="margin-top:8px"><input id="min" inputmode="decimal" placeholder="En az tutar" value="${esc(ui.min)}"><input id="max" inputmode="decimal" placeholder="En çok tutar" value="${esc(ui.max)}"></div>
+      <div class="chips" style="margin-top:10px">${[['month', 'Aylık'], ['year', 'Yıllık'], ['custom', 'Tarih aralığı'], ['all', 'Tümü']].map(([k, t]) => `<button class="chip${ui.txmode === k ? ' on' : ''}" data-act="txmode" data-v="${k}">${t}</button>`).join('')}</div>${period}
       <div class="seg" style="margin:10px 0">${[['', 'Tümü'], ['income', 'Gelir'], ['expense', 'Gider'], ['transfer', 'Havale']].map(([k, t]) => `<button class="${ui.ttype === k ? 'on' : ''}" data-act="ttype" data-v="${k}">${t}</button>`).join('')}</div>
-      <select id="facc" style="margin-bottom:10px">${opts([['', 'Tüm hesaplar'], ...S.accounts.map(a => [a.id, a.name])], ui.acc)}</select>` + monthNav() + `<div id="txlist">${txList()}</div>`;
+      <select id="facc" style="margin-bottom:10px">${opts([['', 'Tüm hesaplar'], ...S.accounts.map(a => [a.id, a.name])], ui.acc)}</select><div id="txlist">${txList()}</div>`;
   },
   reports() {
     const [from, to] = range(), r = report(ui.rtype, from, to, ui.racc);
@@ -173,7 +177,6 @@ const views = {
       q('Yedek', 'Haftada bir yedek al. Uygulama simgesini veya Safari site verilerini silmek kayıtları da siler.');
   }
 };
-const searching = () => !!(ui.q.trim() || ui.min.trim() || ui.max.trim());
 function matches(t) {
   const q = lower(ui.q), a = accById(t.accountId) || {}, b = accById(t.toAccountId) || {};
   const min = parseNum(ui.min), max = parseNum(ui.max);
@@ -186,12 +189,17 @@ function matches(t) {
   const want = parseNum(q), typed = q.replace(/[^\d,]/g, '');
   return [t.amount, t.toAmount].some(v => v !== undefined && (Math.abs(v - want) < 0.005 || edit(v).startsWith(typed)));
 }
+function txPeriodMatches(t) {
+  if (ui.txmode === 'all') return true;
+  if (ui.txmode === 'month') return t.date.startsWith(ui.month);
+  if (ui.txmode === 'year') return t.date.startsWith(ui.month.slice(0, 4) + '-');
+  return (!ui.txfrom || t.date >= ui.txfrom) && (!ui.txto || t.date <= ui.txto);
+}
 function txList() {
-  const all = searching();
-  const l = sortTx(S.tx.filter(t => (all || t.date.startsWith(ui.month)) && (!ui.ttype || t.type === ui.ttype) && (!ui.acc || t.accountId === ui.acc || t.toAccountId === ui.acc) && matches(t)));
+  const l = sortTx(S.tx.filter(t => txPeriodMatches(t) && (!ui.ttype || t.type === ui.ttype) && (!ui.acc || t.accountId === ui.acc || t.toAccountId === ui.acc) && matches(t)));
   let inc = 0, exp = 0;
   for (const t of l) { if (t.type === 'income') inc += txValueTRY(t); else if (t.type === 'expense') exp += txValueTRY(t); }
-  const head = `<p class="sub" style="margin:0 4px">${all ? '<b>Tüm tarihlerde arama.</b> ' : ''}${l.length} kayıt · Gelir <span class="in">${money(inc)}</span> · Gider <span class="out">${money(exp)}</span></p>`;
+  const head = `<p class="sub" style="margin:0 4px">${l.length} kayıt · Gelir <span class="in">${money(inc)}</span> · Gider <span class="out">${money(exp)}</span></p>`;
   if (!l.length) return head + '<div style="margin-top:10px">' + empty('Kayıt bulunamadı.') + '</div>';
   let out = head, day = '';
   for (const t of l.slice(0, ui.limit)) {
