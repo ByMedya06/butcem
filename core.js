@@ -47,7 +47,7 @@ function defaultState() {
       cat('expense', '👕', 'Giyim', '#a855a8'), cat('expense', '📚', 'Eğitim', '#4f6bd1'), cat('expense', '🎬', 'Eğlence', '#c2557a'),
       cat('expense', '🔁', 'Abonelikler', '#0e8f9e'), cat('expense', '🎁', 'Hediye', '#b7791f'), cat('expense', '📦', 'Diğer Gider', '#7b8794'),
       cat('income', '💼', 'Maaş', '#1f9d62'), cat('income', '➕', 'Ek Gelir', '#38a89d'), cat('income', '📈', 'Faiz / Yatırım', '#5a7fd6'), cat('income', '💰', 'Diğer Gelir', '#8a9a3b')],
-    tx: [], plans: [], debts: [], budgets: [], cardPayments: []
+    tx: [], plans: [], debts: [], budgets: [], cardPayments: [], planPayments: []
   };
 }
 
@@ -57,7 +57,7 @@ const rateOf = c => c === 'TRY' ? 1 : (Number(S.settings.rates[c]) || 0);
 const toTRY = (amt, cur, rate) => amt * (cur === 'TRY' ? 1 : (rate || rateOf(cur)));
 
 function effects(t) {
-  if (t.cardPaymentId) return [];
+  if (t.cardPaymentId || t.planPaymentId) return [];
   if (t.type === 'income' || t.type === 'debtin') return [[t.accountId, t.amount]];
   if (t.type === 'expense' || t.type === 'debtout') return [[t.accountId, -t.amount]];
   return [[t.accountId, -t.amount], [t.toAccountId, t.toAmount ?? t.amount]];
@@ -70,6 +70,7 @@ function balances(asOf = today()) {
     if (p.fromAccountId in b) b[p.fromAccountId] -= p.amount;
     if (p.cardId in b) b[p.cardId] += p.toAmount ?? p.amount;
   }
+  for (const p of (S.planPayments || [])) if (p.date <= asOf) for (const [id, v] of effects(p)) if (id in b) b[id] += v;
   for (const a of S.accounts) b[a.id] = rq(b[a.id], a.currency);
   return b;
 }
@@ -83,7 +84,8 @@ function costBasis(asOf = today()) {
     ...(S.cardPayments || []).filter(p => p.date <= asOf).map(p => ({
       type: 'transfer', date: p.date, created: p.created || 0, accountId: p.fromAccountId,
       toAccountId: p.cardId, amount: p.amount, toAmount: p.toAmount ?? p.amount, rate: p.rate
-    }))
+    })),
+    ...(S.planPayments || []).filter(p => p.date <= asOf)
   ].sort((x, y) => x.date.localeCompare(y.date) || (x.created || 0) - (y.created || 0));
   for (const t of list) {
     let moved = null;
@@ -168,7 +170,12 @@ function runAuto(now = today()) {
   for (const p of S.plans) {
     if (!p.auto) continue;
     let d, guard = 0;
-    while ((d = nextDate(p)) && d <= now && guard++ < 1000) { S.tx.push(planTx(p, d)); p.done = (p.done || 0) + 1; n++; }
+    while ((d = nextDate(p)) && d <= now && guard++ < 1000) {
+      const t = planTx(p, d), payment = { ...t, id: uid(), planPaymentId: uid() };
+      t.planPaymentId = payment.planPaymentId;
+      S.tx.push(t); (S.planPayments || (S.planPayments = [])).push(payment);
+      p.done = (p.done || 0) + 1; n++;
+    }
   }
   return n;
 }
