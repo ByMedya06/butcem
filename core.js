@@ -38,7 +38,7 @@ function defaultState() {
   const cat = (kind, icon, name, color) => ({ id: uid(), kind, icon, name, color });
   return {
     app: 'butcem', version: 1,
-    settings: { theme: 'auto', rates: { USD: 0, EUR: 0, XAU: 0 }, ratesDate: '', lastBackup: '', remindDays: 3, hide: false },
+    settings: { theme: 'dark-red', rates: { USD: 0, EUR: 0, XAU: 0 }, ratesDate: '', lastBackup: '', remindDays: 3, hide: false },
     accounts: [acc('Nakit', 'cash', 'TRY', '💵'), acc('Banka', 'bank', 'TRY', '🏦'), acc('Kredi Kartı', 'card', 'TRY', '💳'),
       acc('Dolar', 'invest', 'USD', '💲'), acc('Euro', 'invest', 'EUR', '💶'), acc('Altın', 'invest', 'XAU', '🪙')],
     categories: [

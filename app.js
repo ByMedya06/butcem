@@ -55,21 +55,21 @@ function dueRow(u) {
   const late = u.date < today(), now = u.date === today();
   return `<div class="row"><span class="ic">${u.kind === 'card' ? '💳' : u.kind === 'debt' ? '🤝' : '🗓️'}</span><span class="grow"><b>${esc(u.title)}</b><span class="sub ${late ? 'out' : ''}">${late ? 'Gecikti · ' : now ? 'Bugün · ' : ''}${fdate(u.date)} · ${money(u.amount, u.cur)}</span></span><button class="btn sm${late || now ? '' : ' sec'}" data-act="pay" data-kind="${u.kind}" data-id="${esc(u.id)}">${u.type === 'income' ? 'Tahsil et' : u.type === 'transfer' ? 'Aktar' : 'Öde'}</button></div>`;
 }
-function accRow(a, s) {
+function accRow(a, s, action = 'account') {
   const v = s.balances[a.id];
   let sub = ACC_TYPES[a.type] || '';
   if (a.type === 'card') { const c = cardInfo(a); sub = c.available === null ? 'Kredi kartı' : `Kullanılabilir ${money(c.available, a.currency)}`; }
   else if (a.currency !== 'TRY') sub = rateOf(a.currency) ? `≈ ${money(v * rateOf(a.currency))}` : 'Kur girilmedi';
-  return `<button class="row" data-act="account" data-id="${esc(a.id)}"><span class="ic">${esc(a.icon || '🏦')}</span><span class="grow"><b>${esc(a.name)}</b><span class="sub">${sub}${a.archived ? ' · Arşivde' : ''}</span></span><span class="amt ${v < 0 ? 'out' : ''}">${money(v, a.currency)}</span></button>`;
+  return `<button class="row" data-act="${action}" data-id="${esc(a.id)}"><span class="ic">${esc(a.icon || '🏦')}</span><span class="grow"><b>${esc(a.name)}</b><span class="sub">${sub}${a.archived ? ' · Arşivde' : ''}</span></span><span class="amt ${v < 0 ? 'out' : ''}">${money(v, a.currency)}</span></button>`;
 }
 function budgetData(month) {
   const from = month + '-01', to = month + '-31', r = report('expense', from, to);
   const spent = id => id === '*' ? r.total : (r.rows.find(x => x.id === id) || { v: 0 }).v;
   return S.budgets.map(b => ({ b, c: b.categoryId === '*' ? { name: 'Toplam bütçe', icon: '🎯' } : catById(b.categoryId), spent: spent(b.categoryId) })).filter(x => x.c).sort((a, b) => (a.b.categoryId === '*' ? -1 : b.b.categoryId === '*' ? 1 : b.spent / b.b.amount - a.spent / a.b.amount));
 }
-function budgetRow({ b, c, spent }) {
+function budgetRow({ b, c, spent }, action = 'budget') {
   const p = spent / b.amount, color = p > 1 ? 'var(--out)' : p > .8 ? 'var(--warn)' : 'var(--brand)';
-  return `<button class="row" data-act="budget" data-id="${esc(b.id)}"><span class="ic">${esc(c.icon)}</span><span class="grow"><b>${esc(c.name)}</b><span class="sub">${money(spent)} / ${money(b.amount)} · ${p > 1 ? money(spent - b.amount) + ' aşıldı' : money(b.amount - spent) + ' kaldı'}</span><div class="bar"><i style="width:${Math.min(100, p * 100)}%;background:${color}"></i></div></span></button>`;
+  return `<button class="row" data-act="${action}" data-id="${esc(b.id)}"><span class="ic">${esc(c.icon)}</span><span class="grow"><b>${esc(c.name)}</b><span class="sub">${money(spent)} / ${money(b.amount)} · ${p > 1 ? money(spent - b.amount) + ' aşıldı' : money(b.amount - spent) + ' kaldı'}</span><div class="bar"><i style="width:${Math.min(100, p * 100)}%;background:${color}"></i></div></span></button>`;
 }
 function monthNav() {
   return `<div class="nav"><button data-act="month" data-d="-1" aria-label="Önceki ay">‹</button><b>${fdate(ui.month + '-01', { month: 'long', year: 'numeric' })}</b><button data-act="month" data-d="1" aria-label="Sonraki ay">›</button></div>`;
@@ -115,14 +115,14 @@ const views = {
     if (due.length) notes += `<div class="note">🔔 <b>${due.length} ödeme/tahsilat</b> vakti geldi veya yaklaşıyor.</div>`;
     if (s.missing.length) notes += `<div class="note">${s.missing.map(c => CUR_NAME[c]).join(', ')} kuru girilmediği için toplama katılmadı.<br><button class="btn sm" data-act="rates">Kur gir</button></div>`;
     if (S.tx.length && (!S.settings.lastBackup || S.settings.lastBackup < addDays(today(), -7))) notes += `<div class="note">${S.settings.lastBackup ? 'Son yedek ' + fdate(S.settings.lastBackup) : 'Henüz yedek almadın'}.<br><button class="btn sm" data-act="backup">Şimdi yedekle</button></div>`;
-    const accs = S.accounts.filter(a => !a.archived), b = budgetData(m).slice(0, 3);
+    const accs = S.accounts.filter(a => !a.archived && a.currency === 'TRY'), b = budgetData(m);
     const bodies = {
-      accounts: `<div class="card">${accs.map(a => accRow(a, s)).join('') || '<div class="empty">Hesap yok.</div>'}<button class="btn sec full" data-act="go" data-v="accounts">Varlıkları yönet</button></div>`,
+      accounts: `<div class="card">${accs.map(a => accRow(a, s, 'accountdetail')).join('') || '<div class="empty">Hesap yok.</div>'}<button class="btn sec full" data-act="go" data-v="accounts">Hesapları yönet</button></div>`,
       quick: quickEntryButtons(),
-      upcoming: up.length ? `<div class="card">${up.slice(0, 6).map(dueRow).join('')}</div>` : empty('30 gün içinde planlı ödeme yok.'),
-      budget: b.length ? `<div class="card">${b.map(budgetRow).join('')}</div>` : empty('Henüz bütçe sınırı eklenmedi.')
+      upcoming: up.length ? `<div class="card home-scroll upcoming-scroll">${up.map(dueRow).join('')}</div>` : empty('30 gün içinde planlı ödeme yok.'),
+      budget: b.length ? `<div class="card home-scroll budget-scroll">${b.map(x => budgetRow(x, 'budgetdetail')).join('')}</div>` : empty('Henüz bütçe sınırı eklenmedi.')
     };
-    const titles = { accounts: 'Varlıklar', quick: 'Hızlı girişler', upcoming: 'Yaklaşan ödemeler', budget: 'Bütçe' };
+    const titles = { accounts: 'Hesaplar', quick: 'Hızlı girişler', upcoming: 'Yaklaşan ödemeler', budget: 'Bütçe' };
     const order = ['accounts', 'upcoming', 'budget', 'quick'];
     const saved = Array.isArray(S.settings.homeOrder) ? S.settings.homeOrder.filter(k => order.includes(k)) : [];
     const sequence = [...saved, ...order.filter(k => !saved.includes(k))];
@@ -165,14 +165,32 @@ const views = {
   },
   menu() {
     const item = (act, v, icon, t, s) => `<button class="row" data-act="${act}" data-v="${v}"><span class="ic">${icon}</span><span class="grow"><b>${t}</b><span class="sub">${s}</span></span>›</button>`;
-    return header('Menü') + `<div class="card">${item('go', 'accounts', '💼', 'Varlıklar', 'Hesaplar, döviz ve altın')}${item('go', 'upcoming', '⏰', 'Yaklaşan ödemeler', 'Vadesi gelen ve yaklaşan kayıtlar')}${item('go', 'categories', '🏷️', 'Kategoriler', 'Ekle, düzenle, sil')}${item('go', 'plans', '🗓️', 'Planlı ve tekrarlı ödemeler', 'Periyodik, ileri tarihli')}${item('go', 'debts', '🤝', 'Borç ve alacak', 'Kim, ne zaman, ne kadar')}${item('go', 'budgets', '🎯', 'Bütçe', 'Aylık sınırlar')}</div>
+    return header('Menü') + `<div class="card">${item('go', 'accounts', '💼', 'Hesaplar', 'Nakit, banka ve kredi kartları')}${item('go', 'assets', '🪙', 'Varlıklarım', 'Dolar, Euro ve altın hesapları')}${item('go', 'upcoming', '⏰', 'Yaklaşan ödemeler', 'Vadesi gelen ve yaklaşan kayıtlar')}${item('go', 'categories', '🏷️', 'Kategoriler', 'Ekle, düzenle, sil')}${item('go', 'plans', '🗓️', 'Planlı ve tekrarlı ödemeler', 'Periyodik, ileri tarihli')}${item('go', 'debts', '🤝', 'Borç ve alacak', 'Kim, ne zaman, ne kadar')}${item('go', 'budgets', '🎯', 'Bütçe', 'Aylık sınırlar')}</div>
       <div class="card" style="margin-top:14px">${item('go', 'data', '💾', 'Yedek ve aktarım', 'Yedek, Excel, CSV')}${item('go', 'settings', '⚙️', 'Ayarlar', 'Görünüm, hatırlatma')}${item('go', 'help', '❔', 'Yardım', 'Nasıl kullanılır')}</div>`;
   },
   accounts() {
-    const s = summary(), h = costBasis();
-    const fx = S.accounts.filter(a => a.currency !== 'TRY' && !a.archived && s.balances[a.id] > 0 && rateOf(a.currency));
-    return back('Varlıklar') + `<div class="card">${S.accounts.map(a => accRow(a, s)).join('') || '<div class="empty">Hesap yok.</div>'}</div><div class="two"><button class="btn full" data-act="account">Hesap ekle</button><button class="btn sec full" data-act="rates">Kurlar ve altın</button></div>` +
+    const s = summary(), list = S.accounts.filter(a => a.currency === 'TRY');
+    return back('Hesaplar') + `<div class="card">${list.map(a => accRow(a, s)).join('') || '<div class="empty">Henüz TL hesabı yok.</div>'}</div><button class="btn full" data-act="account">Hesap ekle</button>`;
+  },
+  assets() {
+    const s = summary(), h = costBasis(), list = S.accounts.filter(a => a.currency !== 'TRY');
+    const fx = list.filter(a => !a.archived && s.balances[a.id] > 0 && rateOf(a.currency));
+    return back('Varlıklarım') + `<div class="card">${list.map(a => accRow(a, s, 'accountdetail')).join('') || '<div class="empty">Henüz döviz veya altın hesabı yok.</div>'}</div><div class="two"><button class="btn full" data-act="account">Varlık hesabı ekle</button><button class="btn sec full" data-act="assetmove">Varlık al / sat</button></div><button class="btn sec full" data-act="rates">Kurları ve altın fiyatını düzenle</button>` +
       (fx.length ? `<h2>Döviz / altın kâr-zarar</h2><div class="card">${fx.map(a => { const x = h[a.id], val = s.balances[a.id] * rateOf(a.currency), pl = val - x.cost; return `<div class="row"><span class="ic">${esc(a.icon)}</span><span class="grow"><b>${esc(a.name)}</b><span class="sub">Maliyet ${money(x.cost)} · Güncel ${money(val)}</span></span><span class="amt ${pl >= 0 ? 'in' : 'out'}">${pl >= 0 ? '+' : ''}${money(pl)}</span></div>`; }).join('')}</div>` : '');
+  },
+  accountdetail() {
+    const a = accById(ui.accountId);
+    if (!a) return back('Hesap hareketleri') + empty('Hesap bulunamadı.');
+    const s = summary(), l = sortTx(S.tx.filter(t => t.accountId === a.id || t.toAccountId === a.id));
+    return back(a.name) + `<div class="card pad"><span class="sub">Güncel bakiye</span><div class="big-balance">${money(s.balances[a.id], a.currency)}</div><span class="sub">${l.length} hareket</span></div><h2>Hesap hareketleri</h2>${l.length ? `<div class="card">${l.map(t => txRow(t).replace('<span class="sub">', `<span class="sub">${fdate(t.date)} · `)).join('')}</div>` : empty('Bu hesapta henüz hareket yok.')}<button class="btn sec full" data-act="account" data-id="${esc(a.id)}">Hesabı düzenle</button>`;
+  },
+  budgetdetail() {
+    const b = S.budgets.find(x => x.id === ui.budgetId);
+    if (!b) return back('Bütçe hareketleri') + empty('Bütçe bulunamadı.');
+    const c = b.categoryId === '*' ? null : catById(b.categoryId), from = ui.month + '-01', to = ui.month + '-31';
+    const l = sortTx(S.tx.filter(t => t.type === 'expense' && inRange(t, from, to) && (b.categoryId === '*' || t.categoryId === b.categoryId)));
+    const spent = l.reduce((n,t) => n + txValueTRY(t), 0);
+    return back(c ? c.name : 'Toplam bütçe') + `<div class="card pad"><span class="sub">${fdate(from,{month:'long',year:'numeric'})} · Harcama / sınır</span><div class="big-balance">${money(spent)} / ${money(b.amount)}</div></div><h2>Bu ayın hareketleri</h2>${l.length ? `<div class="card">${l.map(t => txRow(t).replace('<span class="sub">', `<span class="sub">${fdate(t.date)} · `)).join('')}</div>` : empty('Bu ay bu bütçede hareket yok.')}`;
   },
   categories() {
     const list = k => `<div class="card">${S.categories.filter(c => c.kind === k).map(c => `<button class="row" data-act="category" data-id="${esc(c.id)}"><span class="ic">${esc(c.icon)}</span><span class="grow"><b><i class="dot" style="background:${esc(c.color)}"></i>${esc(c.name)}</b></span>›</button>`).join('') || '<div class="empty">Yok.</div>'}</div>`;
