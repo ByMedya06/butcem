@@ -119,7 +119,7 @@ function occurrence(p, k) {
   if (p.freq === 'once') d = k === 0 ? p.start : null;
   else if (p.freq === 'daily') d = addDays(p.start, n);
   else if (p.freq === 'weekly') d = addDays(p.start, 7 * n);
-  else if (p.freq === 'monthly') d = addMonths(p.start, n);
+  else if (p.freq === 'monthly') d = p.monthEnd ? dayIn(parseD(p.start).getFullYear(), parseD(p.start).getMonth() + n, 31) : addMonths(p.start, n);
   else d = addMonths(p.start, 12 * n);
   return d && (!p.end || d <= p.end) ? d : null;
 }
