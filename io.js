@@ -26,7 +26,7 @@ function restore() {
     let s; try { s = JSON.parse(await file.text()); } catch (e) { s = null; }
     if (!validState(s)) return alert('Bu dosya bir Bütçem yedeği değil veya bozuk.');
     if (!confirm(`Yedekte ${s.tx.length} işlem, ${s.accounts.length} hesap var. Mevcut veriler bununla DEĞİŞTİRİLECEK. Devam?`)) return;
-    await snapshot(); S = s; if (!Array.isArray(S.cardPayments)) S.cardPayments = []; applyTheme(); commit('Yedek geri yüklendi');
+    await snapshot(); S = s; if (!Array.isArray(S.cardPayments)) S.cardPayments = []; if (!Array.isArray(S.planPayments)) S.planPayments = []; applyTheme(); commit('Yedek geri yüklendi');
   });
 }
 async function undo() {
@@ -300,7 +300,8 @@ async function start() {
   catch (e) { $('main').innerHTML = '<div class="card empty">Telefon hafızasına erişilemiyor. Gizli sekmede açma; Safari’de normal olarak açıp Ana Ekrana ekle.</div>'; return; }
   if (!S) { S = defaultState(); await save(); }
   if (!Array.isArray(S.cardPayments)) S.cardPayments = [];
-  let migratedCardPayments = false;
+  if (!Array.isArray(S.planPayments)) S.planPayments = [];
+  let migratedCardPayments = false, migratedPlanPayments = false;
   for (const t of S.tx) {
     const card = accById(t.toAccountId);
     if (t.type === 'transfer' && !t.cardPaymentId && card && card.type === 'card' && String(t.note || '').endsWith(' ödemesi')) {
@@ -310,7 +311,12 @@ async function start() {
       migratedCardPayments = true;
     }
   }
-  if (migratedCardPayments) await save();
+  for (const t of S.tx) if (t.planId && !t.planPaymentId) {
+    t.planPaymentId = uid();
+    S.planPayments.push({ ...t, id: uid(), planPaymentId: t.planPaymentId });
+    migratedPlanPayments = true;
+  }
+  if (migratedCardPayments || migratedPlanPayments) await save();
   applyTheme();
   const n = runAuto(); if (n) save();
   render();
