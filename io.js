@@ -26,7 +26,7 @@ function restore() {
     let s; try { s = JSON.parse(await file.text()); } catch (e) { s = null; }
     if (!validState(s)) return alert('Bu dosya bir Bütçem yedeği değil veya bozuk.');
     if (!confirm(`Yedekte ${s.tx.length} işlem, ${s.accounts.length} hesap var. Mevcut veriler bununla DEĞİŞTİRİLECEK. Devam?`)) return;
-    await snapshot(); S = s; applyTheme(); commit('Yedek geri yüklendi');
+    await snapshot(); S = s; if (!Array.isArray(S.cardPayments)) S.cardPayments = []; applyTheme(); commit('Yedek geri yüklendi');
   });
 }
 async function undo() {
@@ -299,6 +299,7 @@ async function start() {
   try { db = await openDB(); S = await idbGet('state'); }
   catch (e) { $('main').innerHTML = '<div class="card empty">Telefon hafızasına erişilemiyor. Gizli sekmede açma; Safari’de normal olarak açıp Ana Ekrana ekle.</div>'; return; }
   if (!S) { S = defaultState(); await save(); }
+  if (!Array.isArray(S.cardPayments)) S.cardPayments = [];
   applyTheme();
   const n = runAuto(); if (n) save();
   render();
