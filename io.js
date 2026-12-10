@@ -300,6 +300,17 @@ async function start() {
   catch (e) { $('main').innerHTML = '<div class="card empty">Telefon hafızasına erişilemiyor. Gizli sekmede açma; Safari’de normal olarak açıp Ana Ekrana ekle.</div>'; return; }
   if (!S) { S = defaultState(); await save(); }
   if (!Array.isArray(S.cardPayments)) S.cardPayments = [];
+  let migratedCardPayments = false;
+  for (const t of S.tx) {
+    const card = accById(t.toAccountId);
+    if (t.type === 'transfer' && !t.cardPaymentId && card && card.type === 'card' && String(t.note || '').endsWith(' ödemesi')) {
+      const id = uid();
+      t.cardPaymentId = id;
+      S.cardPayments.push({ id, cardId: card.id, fromAccountId: t.accountId, date: t.date, amount: t.amount, toAmount: t.toAmount ?? t.amount, rate: t.rate, created: t.created });
+      migratedCardPayments = true;
+    }
+  }
+  if (migratedCardPayments) await save();
   applyTheme();
   const n = runAuto(); if (n) save();
   render();
