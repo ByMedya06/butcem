@@ -2,8 +2,9 @@
 function amountOf(el, name, c) { const n = parseNum(el.value); if (!(n > 0)) { toast(name + ' için geçerli bir tutar gir'); el.focus(); return null; } return rq(n, c || 'TRY'); }
 
 function txForm(init = {}, ctx = {}) {
-  if (!S.accounts.some(a => !a.archived)) return toast('Önce bir hesap ekle');
-  const first = S.accounts.find(a => !a.archived).id;
+  const eligible = a => !a.archived && (ctx.allowInvestment || a.currency === 'TRY' || a.id === init.accountId || a.id === init.toAccountId);
+  if (!S.accounts.some(eligible)) return toast('Önce bir hesap ekle');
+  const first = (S.accounts.find(a => eligible(a)) || {}).id;
   const t = Object.assign({ type: 'expense', date: today(), accountId: ui.acc || first, categoryId: '', note: '' }, init);
   if (t.type.startsWith('debt')) return linkedTx(t);
   const isNew = !t.id;
@@ -12,12 +13,12 @@ function txForm(init = {}, ctx = {}) {
     <div class="seg" id="ftype">${['expense', 'income', 'transfer'].map(k => `<button type="button" data-k="${k}">${TYPE_NAME[k]}</button>`).join('')}</div>
     <div class="two tx-main-row"><div><label>Tutar <span id="c1"></span></label><input class="money" id="amt" inputmode="decimal" placeholder="0,00" value="${edit(t.amount)}"></div>
     <div id="wcat">${field('Kategori', '<select id="cat"></select>')}</div></div>
-    <div class="two tx-account-row"><div>${field('Hesap', `<select id="acc">${accOpts(t.accountId)}</select>`)}</div>
-    <div id="winst">${field('Taksit sayısı', `<select id="inst">${opts([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 24, 36].map(n => [String(n), n === 1 ? 'Tek çekim' : n + ' taksit']), '1')}</select>`)}<p class="sub">Toplam tutar girilir.</p></div></div>
-    <div id="wto">${field('Hedef hesap', `<select id="to">${accOpts(t.toAccountId || (S.accounts.find(a => !a.archived && a.id !== t.accountId) || {}).id)}</select>`)}</div>
+    <div class="two tx-account-row"><div>${field('Hesap', `<select id="acc">${accOpts(t.accountId, a => ctx.allowInvestment || a.currency === 'TRY' || a.id === t.accountId)}</select>`)}</div>
+    <div id="wto">${field('Hedef hesap', `<select id="to">${accOpts(t.toAccountId || (S.accounts.find(a => !a.archived && a.id !== t.accountId && (ctx.allowInvestment || a.currency === 'TRY')) || {}).id, a => ctx.allowInvestment || a.currency === 'TRY' || a.id === t.toAccountId)}</select>`)}</div>
+    <div id="wdate">${field('Tarih', `<input type="date" id="date" value="${t.date}">`)}</div></div>
+    <div id="winst">${field('Taksit sayısı', `<select id="inst">${opts([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 24, 36].map(n => [String(n), n === 1 ? 'Tek çekim' : n + ' taksit']), '1')}</select>`)}<p class="sub">Toplam tutar girilir.</p></div>
     <div id="wtoamt"><label>Hedefe geçen miktar <span id="c2"></span></label><input id="toamt" inputmode="decimal" value="${edit(t.toAmount)}"></div>
     <div id="wrate">${field('Kur (1 birim kaç ₺)', `<input id="rate" inputmode="decimal" value="${edit(t.rate)}">`)}</div>
-    ${field('Tarih', `<input type="date" id="date" value="${t.date}">`)}
     ${field('Not', `<input id="note" list="note-suggestions" value="${esc(t.note)}" placeholder="İsteğe bağlı">`)}
     <datalist id="note-suggestions">${noteSuggestions.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
     <button class="btn full" id="ok">Kaydet</button>${isNew ? '' : '<button class="btn sec full" id="copy">Kopyasını oluştur</button><button class="btn danger full" id="del">Sil</button>'}`, p => {
@@ -26,7 +27,7 @@ function txForm(init = {}, ctx = {}) {
       $$('#ftype button', p).forEach(b => b.classList.toggle('on', b.dataset.k === type));
       const a = accById($('#acc', p).value), b = accById($('#to', p).value), tr = type === 'transfer';
       $('#c1', p).textContent = '(' + SYM[a.currency] + ')';
-      $('#wto', p).hidden = !tr; $('#wcat', p).hidden = tr;
+      $('#wto', p).hidden = !tr; $('#wdate', p).hidden = tr; $('#wcat', p).hidden = tr;
       $('#wtoamt', p).hidden = !(tr && a.currency !== b.currency);
       if (b) $('#c2', p).textContent = '(' + SYM[b.currency] + ')';
       $('#wrate', p).hidden = tr || a.currency === 'TRY';
@@ -381,6 +382,9 @@ const actions = {
   close: closeSheet,
   newtx: () => txForm(),
   tx: d => txForm({ ...S.tx.find(t => t.id === d.id) }),
+  accountdetail: d => { ui.accountId = d.id; ui.sub = 'accountdetail'; render(); scrollTo(0, 0); },
+  budgetdetail: d => { ui.budgetId = d.id; ui.sub = 'budgetdetail'; render(); scrollTo(0, 0); },
+  assetmove: () => txForm({ type: 'transfer' }, { allowInvestment: true }),
   account: d => accountForm(d.id), category: d => categoryForm(d.id), plan: d => planForm(d.id), debt: d => debtForm(d.id), debtview: d => debtView(d.id), budget: d => budgetForm(d.id), rates: ratesForm,
   quickmanage: quickEntryManage, quicknew: () => quickEntryForm(), quickedit: d => quickEntryForm(d.id), quickadd: d => quickEntryAdd(d.id),
   homeedit: () => { ui.homeEdit = !ui.homeEdit; render(); },
