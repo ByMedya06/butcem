@@ -59,7 +59,7 @@
     const rows = S.plans.map(p => ({
       user_id: user.id, plan_id: String(p.id), title: String(p.name || "Planlı ödeme").slice(0, 120),
       due_date: nextDate(p), frequency: p.freq, every_n: Math.max(1, Number(p.every || 1)),
-      end_date: p.end || null, occurrence_limit: Number(p.count || 0),
+      end_date: p.end || null, occurrence_limit: Number(p.count || 0), month_end: !!p.monthEnd,
       completed_occurrences: Number(p.done || 0), enabled: !!nextDate(p), updated_at: new Date().toISOString()
     })).filter(x => x.due_date);
     const { error: delError } = await client.from("reminder_plans").delete().eq("user_id", user.id);
