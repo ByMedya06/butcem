@@ -57,13 +57,13 @@ function txForm(init = {}, ctx = {}) {
         deriveRate(n);
       } else if (t.cardPaymentId) {
         return toast('Kredi kartı ödeme hareketinin türü transfer olarak kalmalı.');
-      }
-      if (t.cardPaymentId && (!accById(n.toAccountId) || accById(n.toAccountId).type !== 'card')) return toast('Kredi kartı ödeme kaydının hedefi kredi kartı olmalı.');
-      if (a.currency !== 'TRY') {
+      } else if (a.currency !== 'TRY') {
         const r = parseNum($('#rate', p).value);
         if (!(r > 0)) return toast('Kur gir');
         n.rate = r;
       }
+      if (t.cardPaymentId && date > today()) return toast('Kredi kartı ödemesi ileri tarihli kaydedilemez.');
+      if (t.cardPaymentId && (!accById(n.toAccountId) || accById(n.toAccountId).type !== 'card')) return toast('Kredi kartı ödeme kaydının hedefi kredi kartı olmalı.');
       if (t.cardPaymentId) {
         const payment = { id: t.cardPaymentId, cardId: n.toAccountId, fromAccountId: n.accountId, date: n.date, amount: n.amount, toAmount: n.toAmount ?? n.amount };
         const pi = (S.cardPayments || (S.cardPayments = [])).findIndex(x => x.id === payment.id);
