@@ -82,3 +82,8 @@ table.prev{width:100%;border-collapse:collapse;font-size:12px}table.prev td{bord
 .cal-day.selected{background:var(--brand);color:#fff}
 .cal-day.has-event i{font-size:9px;line-height:12px;font-style:normal;color:var(--brand);font-weight:800}
 .cal-day.selected i{color:#fff}
+
+.home-tile h2{gap:8px}
+.tile-move{display:inline-flex;gap:4px;margin-left:auto}
+.tile-move button{border:1px solid var(--line);background:var(--card);color:var(--brand);border-radius:7px;width:27px;height:25px;font:600 14px inherit}
+.tile-move button:disabled{opacity:.3}
