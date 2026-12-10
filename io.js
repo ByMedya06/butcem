@@ -262,7 +262,7 @@ function buildICS(now = today()) {
     if (p.freq !== 'once') {
       rule = `FREQ=${p.freq.toUpperCase()};INTERVAL=${p.every || 1}`;
       const anchor = parseD(p.start).getDate();
-      if (p.freq === 'monthly') rule += monthRule(anchor);
+      if (p.freq === 'monthly') rule += p.monthEnd ? ';BYMONTHDAY=-1' : monthRule(anchor);
       if (p.freq === 'yearly' && p.start.slice(5) === '02-29') rule += ';BYMONTH=2;BYMONTHDAY=-1';
       if (p.count) rule += ';COUNT=' + (p.count - (p.done || 0));
       else if (p.end) rule += ';UNTIL=' + ymd(p.end);
