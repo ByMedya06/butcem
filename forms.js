@@ -7,6 +7,7 @@ function txForm(init = {}, ctx = {}) {
   const t = Object.assign({ type: 'expense', date: today(), accountId: ui.acc || first, categoryId: '', note: '' }, init);
   if (t.type.startsWith('debt')) return linkedTx(t);
   const isNew = !t.id;
+  const noteSuggestions = [...new Set([...S.tx].sort((a, b) => (b.created || 0) - (a.created || 0)).map(x => String(x.note || '').trim()).filter(Boolean))].slice(0, 40);
   sheet(isNew ? 'Yeni işlem' : 'İşlemi düzenle', `
     <div class="seg" id="ftype">${['expense', 'income', 'transfer'].map(k => `<button type="button" data-k="${k}">${TYPE_NAME[k]}</button>`).join('')}</div>
     <label>Tutar <span id="c1"></span></label><input class="money" id="amt" inputmode="decimal" placeholder="0,00" value="${edit(t.amount)}">
@@ -17,7 +18,8 @@ function txForm(init = {}, ctx = {}) {
     <div id="wrate">${field('Kur (1 birim kaç ₺)', `<input id="rate" inputmode="decimal" value="${edit(t.rate)}">`)}</div>
     ${field('Tarih', `<input type="date" id="date" value="${t.date}">`)}
     <div id="winst">${field('Taksit sayısı', `<select id="inst">${opts([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 24, 36].map(n => [String(n), n === 1 ? 'Tek çekim' : n + ' taksit']), '1')}</select>`)}<p class="sub">Tutar toplam alışveriş tutarıdır.</p></div>
-    ${field('Not', `<input id="note" value="${esc(t.note)}" placeholder="İsteğe bağlı">`)}
+    ${field('Not', `<input id="note" list="note-suggestions" value="${esc(t.note)}" placeholder="İsteğe bağlı">`)}
+    <datalist id="note-suggestions">${noteSuggestions.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
     <button class="btn full" id="ok">Kaydet</button>${isNew ? '' : '<button class="btn sec full" id="copy">Kopyasını oluştur</button><button class="btn danger full" id="del">Sil</button>'}`, p => {
     let type = t.type;
     const sync = (typeChanged) => {
@@ -341,6 +343,8 @@ const actions = {
   account: d => accountForm(d.id), category: d => categoryForm(d.id), plan: d => planForm(d.id), debt: d => debtForm(d.id), debtview: d => debtView(d.id), budget: d => budgetForm(d.id), rates: ratesForm,
   hide: () => { S.settings.hide = !S.settings.hide; commit(); },
   month: d => { ui.month = addMonths(ui.month + '-01', Number(d.d)).slice(0, 7); render(); },
+  txmode: d => { ui.txmode = d.v; if (d.v === 'custom' && !ui.txfrom) { ui.txfrom = ui.month + '-01'; ui.txto = today(); } ui.limit = 200; render(); },
+  txyear: d => { ui.month = addMonths(ui.month + '-01', 12 * Number(d.d)).slice(0, 7); render(); },
   year: d => { ui.month = addMonths(ui.month + '-01', 12 * Number(d.d)).slice(0, 7); render(); },
   rmode: d => { ui.rmode = d.v; if (d.v === 'custom' && !ui.rfrom) { ui.rfrom = today().slice(0, 8) + '01'; ui.rto = today(); } render(); },
   rtype: d => { ui.rtype = d.v; render(); },
@@ -367,6 +371,7 @@ document.addEventListener('change', e => {
   if (id === 'facc') { ui.acc = value; $('#txlist').innerHTML = txList(); }
   else if (id === 'racc') { ui.racc = value; render(); }
   else if (id === 'rfrom' || id === 'rto') { ui[id] = value; render(); }
+  else if (id === 'txfrom' || id === 'txto') { ui[id] = value; ui.limit = 200; $('#txlist').innerHTML = txList(); }
   else if (id === 'theme') { S.settings.theme = value; applyTheme(); commit(); }
   else if (id === 'remind') { S.settings.remindDays = Number(value); commit(); }
 });
