@@ -103,7 +103,7 @@ function planCalendar() {
       .filter(([, value]) => value).map(([kind, value]) => `<i class="cal-count ${kind}">${value}</i>`).join('');
     cells.push(`<button class="cal-day${d === ui.planDay ? ' selected' : ''}${marks ? ' has-event' : ''}" data-act="plandate" data-v="${d}"><span>${n}</span>${marks ? `<span class="cal-counts">${marks}</span>` : ''}</button>`);
   }
-  return `<div class="calendar"><div class="nav"><button data-act="planmonth" data-d="-1">‹</button><b>${fdate(first, { month: 'long', year: 'numeric' })}</b><button data-act="planmonth" data-d="1">›</button></div><div class="cal-grid">${['Pt','Sa','Ça','Pe','Cu','Ct','Pa'].map(x => `<span class="cal-week">${x}</span>`).join('')}${cells.join('')}</div></div>`;
+  return `<div class="calendar"><div class="nav"><button data-act="planmonth" data-d="-1" aria-label="Önceki ay">‹</button><b>${fdate(first, { month: 'long', year: 'numeric' })}</b><button data-act="planmonth" data-d="1" aria-label="Sonraki ay">›</button><button class="btn sm sec" data-act="plantoday">Bugün</button></div><div class="cal-grid">${['Pt','Sa','Ça','Pe','Cu','Ct','Pa'].map(x => `<span class="cal-week">${x}</span>`).join('')}${cells.join('')}</div></div>`;
 }
 function quickEntryButtons() {
   const list = S.settings.quickEntries || [];
