@@ -16,7 +16,7 @@ const accOpts = (sel, filter = () => true) => opts(S.accounts.filter(a => (!a.ar
 const catOpts = (kind, sel) => opts([['', 'Kategorisiz'], ...S.categories.filter(c => c.kind === kind).map(c => [c.id, `${c.icon} ${c.name}`])], sel);
 const field = (label, html) => `<label>${label}</label>${html}`;
 
-const ui = { tab: 'home', sub: null, month: today().slice(0, 7), planMonth: today().slice(0, 7), planDay: today(), q: '', ttype: '', min: '', max: '', acc: '', limit: 200, txmode: 'month', txfrom: '', txto: '', rtype: 'expense', rmode: 'month', rfrom: '', rto: '', racc: '' };
+const ui = { tab: 'home', sub: null, homeEdit: false, month: today().slice(0, 7), planMonth: today().slice(0, 7), planDay: today(), q: '', ttype: '', min: '', max: '', acc: '', limit: 200, txmode: 'month', txfrom: '', txto: '', rtype: 'expense', rmode: 'month', rfrom: '', rto: '', racc: '' };
 
 /* ---------- Depolama ---------- */
 let db;
@@ -94,7 +94,12 @@ function planCalendar() {
 }
 function quickEntryButtons() {
   const list = S.settings.quickEntries || [];
-  return `<h2>Hızlı girişler <button class="link" data-act="quickmanage">Düzenle</button></h2>${list.length ? `<div class="quick-grid">${list.map(q => `<button class="quick-entry" data-act="quickadd" data-id="${esc(q.id)}"><b>${esc(q.name)}</b><span>${money(q.amount, (accById(q.accountId) || {}).currency || 'TRY')}</span></button>`).join('')}</div>` : empty('Sık yaptığın gelir ve giderleri tek dokunuşla kaydetmek için hızlı giriş ekle.')}`;
+  return list.length ? `<div class="quick-grid">${list.map(q => `<button class="quick-entry" data-act="quickadd" data-id="${esc(q.id)}"><b>${esc(q.name)}</b><span>${money(q.amount, (accById(q.accountId) || {}).currency || 'TRY')}</span></button>`).join('')}</div>` : empty('Sık yaptığın gelir ve giderleri tek dokunuşla kaydetmek için hızlı giriş ekle.');
+}
+function homeTile(key, title, body, index, total) {
+  const controls = ui.homeEdit ? `<span class="tile-move"><button data-act="homemove" data-key="${key}" data-d="-1" ${index === 0 ? 'disabled' : ''}>↑</button><button data-act="homemove" data-key="${key}" data-d="1" ${index === total - 1 ? 'disabled' : ''}>↓</button></span>` : '';
+  const extra = key === 'quick' ? `<button class="link" data-act="quickmanage">Düzenle</button>` : '';
+  return `<section class="home-tile"><h2>${title} ${extra}${controls}</h2>${body}</section>`;
 }
 const header = (t, right = '') => `<div class="top"><h1>${t}</h1>${right}</div>`;
 const back = t => header(t, '<button class="link" data-act="back">‹ Geri</button>');
@@ -111,15 +116,22 @@ const views = {
     if (s.missing.length) notes += `<div class="note">${s.missing.map(c => CUR_NAME[c]).join(', ')} kuru girilmediği için toplama katılmadı.<br><button class="btn sm" data-act="rates">Kur gir</button></div>`;
     if (S.tx.length && (!S.settings.lastBackup || S.settings.lastBackup < addDays(today(), -7))) notes += `<div class="note">${S.settings.lastBackup ? 'Son yedek ' + fdate(S.settings.lastBackup) : 'Henüz yedek almadın'}.<br><button class="btn sm" data-act="backup">Şimdi yedekle</button></div>`;
     const accs = S.accounts.filter(a => !a.archived), b = budgetData(m).slice(0, 3);
-    return header('Bütçem', `<button class="link" data-act="hide">${S.settings.hide ? 'Göster' : 'Gizle'}</button>`) + notes +
+    const bodies = {
+      accounts: `<div class="card">${accs.map(a => accRow(a, s)).join('') || '<div class="empty">Hesap yok.</div>'}<button class="btn sec full" data-act="go" data-v="accounts">Varlıkları yönet</button></div>`,
+      quick: quickEntryButtons(),
+      upcoming: up.length ? `<div class="card">${up.slice(0, 6).map(dueRow).join('')}</div>` : empty('30 gün içinde planlı ödeme yok.'),
+      budget: b.length ? `<div class="card">${b.map(budgetRow).join('')}</div>` : empty('Henüz bütçe sınırı eklenmedi.')
+    };
+    const titles = { accounts: 'Varlıklar', quick: 'Hızlı girişler', upcoming: 'Yaklaşan ödemeler', budget: 'Bütçe' };
+    const order = ['accounts', 'quick', 'upcoming', 'budget'];
+    const saved = Array.isArray(S.settings.homeOrder) ? S.settings.homeOrder.filter(k => order.includes(k)) : [];
+    const sequence = [...saved, ...order.filter(k => !saved.includes(k))];
+    const tiles = sequence.map((k, i) => homeTile(k, titles[k], bodies[k], i, sequence.length)).join('');
+    return header('Bütçem', `<button class="link" data-act="homeedit">${ui.homeEdit ? 'Bitti' : 'Sırala'}</button><button class="link" data-act="hide">${S.settings.hide ? 'Göster' : 'Gizle'}</button>`) + notes +
       (!S.tx.length ? `<h2>Başlarken</h2><div class="card">
         <button class="row" data-act="go" data-v="accounts"><span class="ic">1</span><span class="grow"><b>Hesap bakiyelerini gir</b><span class="sub">Hesaba dokunup açılış bakiyesini yaz</span></span>›</button>
         <button class="row" data-act="rates"><span class="ic">2</span><span class="grow"><b>Kurları gir</b><span class="sub">Dolar, euro, gram altın</span></span>›</button>
-        <button class="row" data-act="newtx"><span class="ic">3</span><span class="grow"><b>İlk işlemini ekle</b><span class="sub">Alttaki + düğmesi</span></span>›</button></div>` : '') +
-      `<h2>Varlıklar <button class="link" data-act="go" data-v="accounts">Yönet</button></h2><div class="card">${accs.map(a => accRow(a, s)).join('') || '<div class="empty">Hesap yok.</div>'}</div>` +
-      quickEntryButtons() +
-      `<h2>Yaklaşan ödemeler <button class="link" data-act="go" data-v="upcoming">Tümü</button></h2>${up.length ? `<div class="card">${up.slice(0, 6).map(dueRow).join('')}</div>` : empty('30 gün içinde planlı ödeme yok.')}` +
-      (b.length ? `<h2>Bütçe <button class="link" data-act="go" data-v="budgets">Tümü</button></h2><div class="card">${b.map(budgetRow).join('')}</div>` : '');
+        <button class="row" data-act="newtx"><span class="ic">3</span><span class="grow"><b>İlk işlemini ekle</b><span class="sub">Alttaki + düğmesi</span></span>›</button></div>` : '') + tiles;
   },
   txs() {
     const period = ui.txmode === 'month' ? monthNav() : ui.txmode === 'year'
