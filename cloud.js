@@ -53,6 +53,9 @@
     if (authError) throw authError;
     const user = authData && authData.user;
     if (!user) return;
+    const { data: prefs, error: prefError } = await client.from("notification_settings").select("enabled").eq("user_id", user.id).maybeSingle();
+    if (prefError) throw prefError;
+    if (!prefs || !prefs.enabled) return;
     const rows = S.plans.map(p => ({
       user_id: user.id, plan_id: String(p.id), title: String(p.name || "Planlı ödeme").slice(0, 120),
       due_date: nextDate(p), frequency: p.freq, every_n: Math.max(1, Number(p.every || 1)),
