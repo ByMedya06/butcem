@@ -74,3 +74,9 @@ create policy "Users manage own reminder plans"
   with check ((select auth.uid()) = user_id);
 
 -- Sent reminder rows are server-managed only. No client policy is created.
+
+-- Data API izinleri: RLS politikaları kullanıcıların yalnızca kendi satırlarına erişmesini sağlar.
+grant select, insert, update, delete on public.notification_settings to authenticated;
+grant select, insert, update, delete on public.push_subscriptions to authenticated;
+grant select, insert, update, delete on public.reminder_plans to authenticated;
+-- sent_reminders tablosu istemciye açılmaz; yalnızca sunucu tarafı yönetir.
