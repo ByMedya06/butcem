@@ -133,8 +133,7 @@ input,select,textarea{font-size:16px!important;}
 :root[data-theme=graphite-orange] #ftype button[data-k="transfer"].on,
 :root[data-theme=forest] #ftype button[data-k="transfer"].on,
 :root[data-theme=plum] #ftype button[data-k="transfer"].on{background:#414149;color:#f0eff2;}
-.tx-category.income-category{color:var(--in);}
-.tx-category.expense-category{color:var(--out);}
+.tx-category.income-category,.tx-category.expense-category{color:var(--mut);}
 
 /* Plan takviminde Bugün: solda, taşma ve tema renginden bağımsız */
 .calendar .nav{gap:6px;min-width:0}
