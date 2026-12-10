@@ -123,7 +123,7 @@ const views = {
       budget: b.length ? `<div class="card">${b.map(budgetRow).join('')}</div>` : empty('Henüz bütçe sınırı eklenmedi.')
     };
     const titles = { accounts: 'Varlıklar', quick: 'Hızlı girişler', upcoming: 'Yaklaşan ödemeler', budget: 'Bütçe' };
-    const order = ['accounts', 'quick', 'upcoming', 'budget'];
+    const order = ['accounts', 'upcoming', 'budget', 'quick'];
     const saved = Array.isArray(S.settings.homeOrder) ? S.settings.homeOrder.filter(k => order.includes(k)) : [];
     const sequence = [...saved, ...order.filter(k => !saved.includes(k))];
     const tiles = sequence.map((k, i) => homeTile(k, titles[k], bodies[k], i, sequence.length)).join('');
