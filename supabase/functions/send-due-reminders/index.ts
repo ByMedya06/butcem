@@ -1,6 +1,26 @@
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+function nextOccurrenceDate(plan: { due_date: string; frequency: string; every_n: number; month_end?: boolean }) {
+  const [year, month, day] = plan.due_date.split("-").map(Number);
+  const step = Math.max(1, Number(plan.every_n || 1));
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (plan.frequency === "daily") date.setUTCDate(date.getUTCDate() + step);
+  else if (plan.frequency === "weekly") date.setUTCDate(date.getUTCDate() + 7 * step);
+  else if (plan.frequency === "monthly") {
+    const targetMonth = month - 1 + step;
+    const targetYear = year + Math.floor(targetMonth / 12);
+    const monthIndex = ((targetMonth % 12) + 12) % 12;
+    const lastDay = new Date(Date.UTC(targetYear, monthIndex + 1, 0)).getUTCDate();
+    date.setUTCFullYear(targetYear, monthIndex, plan.month_end ? lastDay : Math.min(day, lastDay));
+  } else if (plan.frequency === "yearly") {
+    const targetYear = year + step;
+    const lastDay = new Date(Date.UTC(targetYear, month, 0)).getUTCDate();
+    date.setUTCFullYear(targetYear, month - 1, Math.min(day, lastDay));
+  } else return null;
+  return date.toISOString().slice(0, 10);
+}
+
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
@@ -44,7 +64,7 @@ Deno.serve(async (req) => {
     }).format(dueLimit);
 
     const plans = await db.from("reminder_plans")
-      .select("plan_id,title,due_date")
+      .select("plan_id,title,due_date,frequency,every_n,end_date,occurrence_limit,completed_occurrences,month_end")
       .eq("user_id", pref.user_id).eq("enabled", true)
       .gte("due_date", today).lte("due_date", limit);
     if (plans.error) { failures.push(plans.error.message); continue; }
@@ -92,6 +112,19 @@ Deno.serve(async (req) => {
           user_id: pref.user_id, plan_id: plan.plan_id, due_date: plan.due_date,
         });
         if (mark.error && !mark.error.message.includes("duplicate")) failures.push(mark.error.message);
+
+        const completed = Number(plan.completed_occurrences || 0) + 1;
+        const nextDate = plan.frequency === "once" ? null : nextOccurrenceDate(plan);
+        const withinCount = !Number(plan.occurrence_limit || 0) || completed < Number(plan.occurrence_limit);
+        const withinEnd = !plan.end_date || (!!nextDate && nextDate <= plan.end_date);
+        const keepEnabled = !!nextDate && withinCount && withinEnd;
+        const advance = await db.from("reminder_plans").update({
+          due_date: keepEnabled ? nextDate : plan.due_date,
+          completed_occurrences: completed,
+          enabled: keepEnabled,
+          updated_at: new Date().toISOString(),
+        }).eq("user_id", pref.user_id).eq("plan_id", plan.plan_id);
+        if (advance.error) failures.push(advance.error.message);
       }
     }
   }
