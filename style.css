@@ -136,5 +136,7 @@ input,select,textarea{font-size:16px!important;}
 .tx-category.income-category{color:var(--in);}
 .tx-category.expense-category{color:var(--out);}
 
-/* Plan takviminde Bugün düğmesi: genel .nav button ölçülerinden bağımsız */
-.calendar .nav button[data-act="plantoday"]{width:auto;min-width:64px;height:36px;margin-right:8px;padding:0 10px;font-size:13px;font-weight:700;white-space:nowrap;box-shadow:none;border:1px solid var(--line)}
+/* Plan takviminde Bugün düğmesi: sola alınmış, taşma yapmayan nötr görünüm */
+.calendar .nav button[data-act="plantoday"]{flex:0 0 auto;width:auto;min-width:60px;height:34px;margin:0;padding:0 8px;font-size:12px;font-weight:700;white-space:nowrap;box-shadow:none;border:1px solid var(--line);border-radius:9px;background:var(--soft);color:var(--ink)}
+.calendar .nav{gap:6px;min-width:0}
+.calendar .nav b{flex:1;min-width:0;text-align:center;font-size:15px;white-space:nowrap}
