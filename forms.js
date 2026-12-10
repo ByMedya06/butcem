@@ -96,6 +96,15 @@ function txForm(init = {}, ctx = {}) {
       $('#copy', p).onclick = () => { const c = { ...t, date: today() }; delete c.id; delete c.created; delete c.inst; delete c.planId; delete c.cardPaymentId; txForm(c); };
       $('#del', p).onclick = () => {
         if (!confirm('Bu işlem silinsin mi?')) return;
+        // Kredi kartı ödeme hareketi silinse bile bağımsız ödeme kaydı korunur.
+        const card = accById(t.toAccountId);
+        if (t.type === 'transfer' && card && card.type === 'card' && String(t.note || '').endsWith(' ödemesi')) {
+          const id = t.cardPaymentId || uid();
+          t.cardPaymentId = id;
+          const payment = { id, cardId: card.id, fromAccountId: t.accountId, date: t.date, amount: t.amount, toAmount: t.toAmount ?? t.amount, rate: t.rate, created: t.created };
+          const pi = (S.cardPayments || (S.cardPayments = [])).findIndex(x => x.id === id);
+          if (pi >= 0) S.cardPayments[pi] = payment; else S.cardPayments.push(payment);
+        }
         if (t.inst && confirm('Bu taksitli alışverişin TÜM taksitleri silinsin mi?\n(İptal: yalnızca bu taksit)')) S.tx = S.tx.filter(x => !(x.inst && x.inst.group === t.inst.group));
         else S.tx = S.tx.filter(x => x.id !== t.id);
         closeSheet(); commit('Silindi');
