@@ -337,7 +337,7 @@ function quickEntryForm(id) {
       const sync = () => { const type = $('#qtype', p).value; $('#qcat', p).innerHTML = catOpts(type, q.categoryId); };
       $('#qtype', p).onchange = sync; sync();
       $('#qsave', p).onclick = () => {
-        const name = $('#qname', p).value.trim(), amount = amountOf($('#qamount', p), 'Tutar'), accountId = $('#qacc', p).value;
+        const name = $('#qname', p).value.trim(), accountId = $('#qacc', p).value, account = accById(accountId), amount = amountOf($('#qamount', p), 'Tutar', account.currency);
         if (!name) return toast('Kısayol adı gir');
         if (amount === null) return;
         const item = { id: old ? old.id : uid(), name, type: $('#qtype', p).value, amount, accountId, categoryId: $('#qcat', p).value, note: $('#qnote', p).value.trim() };
@@ -383,6 +383,13 @@ const actions = {
   tx: d => txForm({ ...S.tx.find(t => t.id === d.id) }),
   account: d => accountForm(d.id), category: d => categoryForm(d.id), plan: d => planForm(d.id), debt: d => debtForm(d.id), debtview: d => debtView(d.id), budget: d => budgetForm(d.id), rates: ratesForm,
   quickmanage: quickEntryManage, quicknew: () => quickEntryForm(), quickedit: d => quickEntryForm(d.id), quickadd: d => quickEntryAdd(d.id),
+  homeedit: () => { ui.homeEdit = !ui.homeEdit; render(); },
+  homemove: d => {
+    const keys = ['accounts', 'quick', 'upcoming', 'budget'], saved = Array.isArray(S.settings.homeOrder) ? S.settings.homeOrder.filter(k => keys.includes(k)) : [];
+    const order = [...saved, ...keys.filter(k => !saved.includes(k))], i = order.indexOf(d.key), j = i + Number(d.d);
+    if (i < 0 || j < 0 || j >= order.length) return;
+    [order[i], order[j]] = [order[j], order[i]]; S.settings.homeOrder = order; commit('Özet sırası kaydedildi');
+  },
   hide: () => { S.settings.hide = !S.settings.hide; commit(); },
   month: d => { ui.month = addMonths(ui.month + '-01', Number(d.d)).slice(0, 7); render(); },
   txmode: d => { ui.txmode = d.v; if (d.v === 'custom' && !ui.txfrom) { ui.txfrom = ui.month + '-01'; ui.txto = today(); } ui.limit = 200; render(); },
