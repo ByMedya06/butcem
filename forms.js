@@ -317,6 +317,45 @@ function budgetForm(id) {
     if (id) $('#del', p).onclick = () => { S.budgets = S.budgets.filter(x => x.id !== id); closeSheet(); commit('Silindi'); };
   });
 }
+function quickEntryManage() {
+  const list = S.settings.quickEntries || [];
+  sheet('Hızlı girişler', `${list.length ? `<div class="card">${list.map(q => `<div class="row"><span class="grow"><b>${esc(q.name)}</b><span class="sub">${TYPE_NAME[q.type]} · ${money(q.amount, (accById(q.accountId) || {}).currency || 'TRY')}</span></span><button class="link" data-act="quickedit" data-id="${esc(q.id)}">Düzenle</button></div>`).join('')}</div>` : '<p class="sub">Henüz hızlı giriş oluşturmadın.</p>'}<button class="btn full" data-act="quicknew">Yeni hızlı giriş</button>`, p => {});
+}
+function quickEntryForm(id) {
+  if (!S.settings.quickEntries) S.settings.quickEntries = [];
+  const old = id ? S.settings.quickEntries.find(x => x.id === id) : null;
+  const q = old || { name: '', type: 'expense', amount: '', accountId: S.accounts.find(a => !a.archived).id, categoryId: '', note: '' };
+  sheet(old ? 'Hızlı girişi düzenle' : 'Yeni hızlı giriş', `
+    ${field('Kısayol adı', `<input id="qname" value="${esc(q.name)}" placeholder="Örn. Öğle yemeği">`)}
+    ${field('İşlem türü', `<select id="qtype">${opts([['expense','Gider'],['income','Gelir']], q.type)}</select>`)}
+    <div class="two"><div>${field('Tutar', `<input id="qamount" inputmode="decimal" value="${edit(q.amount)}">`)}</div><div>${field('Hesap', `<select id="qacc">${accOpts(q.accountId)}</select>`)}</div></div>
+    ${field('Kategori', '<select id="qcat"></select>')}
+    ${field('Not (isteğe bağlı)', `<input id="qnote" value="${esc(q.note || '')}">`)}
+    <button class="btn full" id="qsave">Kaydet</button>${old ? '<button class="btn danger full" id="qdelete">Sil</button>' : ''}`, p => {
+      const sync = () => { const type = $('#qtype', p).value; $('#qcat', p).innerHTML = catOpts(type, q.categoryId); };
+      $('#qtype', p).onchange = sync; sync();
+      $('#qsave', p).onclick = () => {
+        const name = $('#qname', p).value.trim(), amount = amountOf($('#qamount', p), 'Tutar'), accountId = $('#qacc', p).value;
+        if (!name) return toast('Kısayol adı gir');
+        if (amount === null) return;
+        const item = { id: old ? old.id : uid(), name, type: $('#qtype', p).value, amount, accountId, categoryId: $('#qcat', p).value, note: $('#qnote', p).value.trim() };
+        if (old) S.settings.quickEntries[S.settings.quickEntries.findIndex(x => x.id === id)] = item; else S.settings.quickEntries.push(item);
+        closeSheet(); commit('Hızlı giriş kaydedildi'); quickEntryManage();
+      };
+      if (old) $('#qdelete', p).onclick = () => { S.settings.quickEntries = S.settings.quickEntries.filter(x => x.id !== id); closeSheet(); commit('Hızlı giriş silindi'); quickEntryManage(); };
+    });
+}
+function quickEntryAdd(id) {
+  const q = (S.settings.quickEntries || []).find(x => x.id === id);
+  if (!q) return;
+  const a = accById(q.accountId);
+  if (!a || a.archived) return toast('Bu hızlı girişin hesabı kullanılamıyor; düzenle.');
+  const rate = rateOf(a.currency);
+  if (a.currency !== 'TRY' && !rate) return ratesForm();
+  const t = { id: uid(), created: Date.now(), type: q.type, date: today(), amount: rq(q.amount, a.currency), accountId: a.id, categoryId: q.categoryId || '', note: q.note || q.name };
+  if (a.currency !== 'TRY') t.rate = rate;
+  S.tx.push(t); commit(q.name + ' kaydedildi');
+}
 function ratesForm() {
   const r = S.settings.rates;
   sheet('Kurlar ve altın', `<p class="sub">1 birimin ₺ karşılığını yaz.${S.settings.ratesDate ? ' Son güncelleme: ' + fdate(S.settings.ratesDate) : ''}</p>${['USD', 'EUR', 'XAU'].map(c => field(c === 'XAU' ? 'Gram altın (24 ayar)' : CUR_NAME[c], `<input id="r${c}" inputmode="decimal" value="${edit(r[c] || '')}">`)).join('')}<button class="btn full" id="ok">Kaydet</button>`, p => {
@@ -341,9 +380,12 @@ const actions = {
   newtx: () => txForm(),
   tx: d => txForm({ ...S.tx.find(t => t.id === d.id) }),
   account: d => accountForm(d.id), category: d => categoryForm(d.id), plan: d => planForm(d.id), debt: d => debtForm(d.id), debtview: d => debtView(d.id), budget: d => budgetForm(d.id), rates: ratesForm,
+  quickmanage: quickEntryManage, quicknew: () => quickEntryForm(), quickedit: d => quickEntryForm(d.id), quickadd: d => quickEntryAdd(d.id),
   hide: () => { S.settings.hide = !S.settings.hide; commit(); },
   month: d => { ui.month = addMonths(ui.month + '-01', Number(d.d)).slice(0, 7); render(); },
   txmode: d => { ui.txmode = d.v; if (d.v === 'custom' && !ui.txfrom) { ui.txfrom = ui.month + '-01'; ui.txto = today(); } ui.limit = 200; render(); },
+  planmonth: d => { ui.planMonth = addMonths(ui.planMonth + '-01', Number(d.d)).slice(0, 7); ui.planDay = ui.planMonth + '-01'; render(); },
+  plandate: d => { ui.planDay = d.v; render(); },
   txyear: d => { ui.month = addMonths(ui.month + '-01', 12 * Number(d.d)).slice(0, 7); render(); },
   year: d => { ui.month = addMonths(ui.month + '-01', 12 * Number(d.d)).slice(0, 7); render(); },
   rmode: d => { ui.rmode = d.v; if (d.v === 'custom' && !ui.rfrom) { ui.rfrom = today().slice(0, 8) + '01'; ui.rto = today(); } render(); },
