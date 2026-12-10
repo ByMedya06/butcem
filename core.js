@@ -117,7 +117,7 @@ function cardInfo(a, now = today()) {
     const c = parseD(cycleCut);
     let due = dayIn(c.getFullYear(), c.getMonth(), a.dueDay || 10);
     if (due <= cycleCut) due = dayIn(c.getFullYear(), c.getMonth() + 1, a.dueDay || 10);
-    const stmt = Math.max(0, -balances(cycleCut)[a.id]);
+    const stmt = Math.max(0, -balances(cycleCut > now ? now : cycleCut)[a.id]);
     let paid = 0;
     for (const p of (S.cardPayments || [])) if (p.cardId === a.id && p.date > cycleCut && p.date <= now) paid += p.toAmount ?? p.amount;
     for (const t of S.tx) if (!t.cardPaymentId && t.date > cycleCut && t.date <= now) {
