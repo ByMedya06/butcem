@@ -32,6 +32,7 @@ create table if not exists public.reminder_plans (
   end_date date,
   occurrence_limit integer not null default 0 check (occurrence_limit >= 0),
   completed_occurrences integer not null default 0 check (completed_occurrences >= 0),
+  month_end boolean not null default false,
   enabled boolean not null default true,
   updated_at timestamptz not null default now(),
   primary key (user_id, plan_id)
