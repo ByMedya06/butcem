@@ -5,7 +5,8 @@ function txForm(init = {}, ctx = {}) {
   const eligible = a => !a.archived && (ctx.allowInvestment || a.currency === 'TRY' || a.id === init.accountId || a.id === init.toAccountId);
   if (!S.accounts.some(eligible)) return toast('Önce bir hesap ekle');
   const first = (S.accounts.find(a => eligible(a)) || {}).id;
-  const t = Object.assign({ type: 'expense', date: today(), accountId: ui.acc || first, categoryId: '', note: '' }, init);
+  const selected = S.accounts.find(a => a.id === ui.acc && eligible(a));
+  const t = Object.assign({ type: 'expense', date: today(), accountId: selected ? selected.id : first, categoryId: '', note: '' }, init);
   if (t.type.startsWith('debt')) return linkedTx(t);
   const isNew = !t.id;
   const noteSuggestions = [...new Set([...S.tx].sort((a, b) => (b.created || 0) - (a.created || 0)).map(x => String(x.note || '').trim()).filter(Boolean))].slice(0, 40);
@@ -327,11 +328,11 @@ function quickEntryManage() {
 function quickEntryForm(id) {
   if (!S.settings.quickEntries) S.settings.quickEntries = [];
   const old = id ? S.settings.quickEntries.find(x => x.id === id) : null;
-  const q = old || { name: '', type: 'expense', amount: '', accountId: S.accounts.find(a => !a.archived).id, categoryId: '', note: '' };
+  const q = old || { name: '', type: 'expense', amount: '', accountId: (S.accounts.find(a => !a.archived && a.currency === 'TRY') || S.accounts.find(a => !a.archived) || {}).id, categoryId: '', note: '' };
   sheet(old ? 'Hızlı girişi düzenle' : 'Yeni hızlı giriş', `
     ${field('Kısayol adı', `<input id="qname" value="${esc(q.name)}" placeholder="Örn. Öğle yemeği">`)}
     ${field('İşlem türü', `<select id="qtype">${opts([['expense','Gider'],['income','Gelir']], q.type)}</select>`)}
-    <div class="two"><div>${field('Tutar', `<input id="qamount" inputmode="decimal" value="${edit(q.amount)}">`)}</div><div>${field('Hesap', `<select id="qacc">${accOpts(q.accountId)}</select>`)}</div></div>
+    <div class="two"><div>${field('Tutar', `<input id="qamount" inputmode="decimal" value="${edit(q.amount)}">`)}</div><div>${field('Hesap', `<select id="qacc">${accOpts(q.accountId, a => a.currency === 'TRY' || a.id === q.accountId)}</select>`)}</div></div>
     ${field('Kategori', '<select id="qcat"></select>')}
     ${field('Not (isteğe bağlı)', `<input id="qnote" value="${esc(q.note || '')}">`)}
     <button class="btn full" id="qsave">Kaydet</button>${old ? '<button class="btn danger full" id="qdelete">Sil</button>' : ''}`, p => {
