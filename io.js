@@ -53,7 +53,7 @@ async function backup() {
   if (await giveFile(`butcem-veri-yedegi-${today()}.zip`, blob, 'application/zip')) markBackup();
 }
 async function fullBackup() {
-  const paths = ['index.html','style.css','core.js','app.js','forms.js','io.js','cloud.js','sw.js','manifest.webmanifest','exceljs.min.js','icon-180.png','icon-512.png'];
+  const paths = ['index.html','style.css','core.js','app.js','forms.js','io.js','cloud.js','sw.js','manifest.webmanifest','exceljs.min.js','icon-180.png','icon-512.png','supabase/schema.sql','supabase/functions/send-due-reminders/index.ts'];
   const entries = dataBackupEntries();
   entries.push({ name: 'uygulama/README.txt', data: 'Bütçem uygulama dosyaları.\nBu dosyalar uygulamanın kaynak ve web dosyalarıdır. Çalışan uygulamanın barındırılması için HTTPS destekli bir web sunucusuna yüklenmeleri gerekir. Supabase bildirim bağlantısı ve harici kütüphaneler için internet bağlantısı gerekir.' });
   for (const path of paths) {
