@@ -58,7 +58,7 @@ function txForm(init = {}, ctx = {}) {
       }
       paintAmount();
     });
-    $('#ftype button', p).forEach(b => b.onclick = () => { type = b.dataset.k; sync(true); });
+    $$('#ftype button', p).forEach(b => b.onclick = () => { type = b.dataset.k; sync(true); });
     $('#acc', p).onchange = () => { $('#rate', p).value = ''; sync(); };
     $('#to', p).onchange = () => sync();
     sync(true);
