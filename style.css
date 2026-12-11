@@ -163,3 +163,6 @@ input,select,textarea{font-size:16px!important;}
 @media(max-width:380px){.tx-keypad{gap:7px}.tx-keypad button{height:58px;border-radius:14px}.tx-details-grid{gap:0 7px}}
 
 .home-actions{display:flex;align-items:center;gap:12px;flex:0 0 auto}.home-actions .link{color:var(--ink);font-weight:400}
+/* Yeni işlem: Gider, Gelir ve Transfer seçeneklerini ayrı kartlar halinde göster */
+.tx-type{background:transparent!important;padding:0!important;gap:10px!important;border-radius:0!important}
+.tx-type button{background:var(--line);border-radius:14px!important;}
