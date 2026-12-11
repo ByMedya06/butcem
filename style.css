@@ -166,3 +166,7 @@ input,select,textarea{font-size:16px!important;}
 /* Yeni işlem: Gider, Gelir ve Transfer seçeneklerini ayrı kartlar halinde göster */
 .tx-type{background:transparent!important;padding:0!important;gap:10px!important;border-radius:0!important}
 .tx-type button{background:var(--line);border-radius:14px!important;}
+/* Yeni işlem: seçili işlem türünü belirgin renk ve beyaz yazıyla vurgula */
+#ftype button[data-k="expense"].on{background:#d94b57!important;color:#fff!important}
+#ftype button[data-k="income"].on{background:#238653!important;color:#fff!important}
+#ftype button[data-k="transfer"].on{background:#68676f!important;color:#fff!important}
