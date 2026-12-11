@@ -9,12 +9,60 @@ async function giveFile(name, data, type) {
   return true;
 }
 function markBackup() { S.settings.lastBackup = today(); commit('Yedek hazır'); }
+function backupTables() {
+  const b = balances();
+  const files = [];
+  const add = (name, rows) => files.push({ name: 'tablolar/' + name, data: toCSV(rows) });
+  add('islemler.csv', [HEAD, ...txData(S.tx).map(r => [trDate(r[0]), ...r.slice(1)])]);
+  add('hesaplar.csv', [['Hesap','Tür','Para Birimi','Açılış','Güncel Bakiye','Limit','Hesap Kesim Günü','Son Ödeme Günü'], ...S.accounts.map(a => [a.name, ACC_TYPES[a.type] || a.type, a.currency, a.opening, b[a.id], a.limit || '', a.cutDay || '', a.dueDay || ''])]);
+  add('kategoriler.csv', [['Kategori','Tür','Simge'], ...S.categories.map(c => [c.name, c.kind === 'income' ? 'Gelir' : 'Gider', c.icon || ''])]);
+  add('borc-alacak.csv', [['Tür','Kişi','Miktar','Kalan','Para Birimi','Tarih','Vade','Not'], ...S.debts.map(d => [d.kind === 'borc' ? 'Borç' : 'Alacak', d.person, d.amount, debtRemaining(d), d.currency, d.date, d.due || '', d.note || ''])]);
+  add('planlar.csv', [['Ad','Tür','Tutar','Hesap','Tekrar','Sıradaki','Başlangıç','Bitiş'], ...S.plans.map(p => [p.name, TYPE_NAME[p.type], p.amount, (accById(p.accountId) || {}).name || '', FREQ[p.freq] || p.freq, nextDate(p) || '', p.start || '', p.end || ''])]);
+  add('butceler.csv', [['Kategori','Aylık Sınır'], ...S.budgets.map(x => [x.categoryId === '*' ? 'Toplam' : (catById(x.categoryId) || {}).name || '', x.amount])]);
+  add('kart-odemeleri.csv', [['Kart','Tarih','Ödenen Tutar','Kaynak Hesap'], ...(S.cardPayments || []).map(p => [(accById(p.cardId) || {}).name || '', p.date, p.toAmount ?? p.amount, (accById(p.fromAccountId) || {}).name || ''])]);
+  add('plan-odemeleri.csv', [['Plan','Tarih','Tür','Tutar','Hesap'], ...(S.planPayments || []).map(p => [p.name || '', p.date, TYPE_NAME[p.type] || p.type, p.amount, (accById(p.accountId) || {}).name || ''])]);
+  return files;
+}
+function zipBytes(entries) {
+  const enc = new TextEncoder(), locals = [], centrals = [];
+  const crcTable = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcTable[n] = c >>> 0; }
+  const crc32 = bytes => { let c = 0xffffffff; for (const x of bytes) c = crcTable[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const dos = new Date(), time = (dos.getHours() << 11) | (dos.getMinutes() << 5) | (dos.getSeconds() >> 1), date = ((Math.max(1980, dos.getFullYear()) - 1980) << 9) | ((dos.getMonth() + 1) << 5) | dos.getDate();
+  let offset = 0;
+  const header = (size, fill) => { const a = new Uint8Array(size); fill(new DataView(a.buffer)); return a; };
+  for (const entry of entries) {
+    const name = enc.encode(entry.name), data = typeof entry.data === 'string' ? enc.encode(entry.data) : entry.data, crc = crc32(data);
+    const local = header(30, v => { v.setUint32(0,0x04034b50,true); v.setUint16(4,20,true); v.setUint16(6,0x0800,true); v.setUint16(8,0,true); v.setUint16(10,time,true); v.setUint16(12,date,true); v.setUint32(14,crc,true); v.setUint32(18,data.length,true); v.setUint32(22,data.length,true); v.setUint16(26,name.length,true); v.setUint16(28,0,true); });
+    locals.push(local,name,data);
+    const central = header(46, v => { v.setUint32(0,0x02014b50,true); v.setUint16(4,20,true); v.setUint16(6,20,true); v.setUint16(8,0x0800,true); v.setUint16(10,0,true); v.setUint16(12,time,true); v.setUint16(14,date,true); v.setUint32(16,crc,true); v.setUint32(20,data.length,true); v.setUint32(24,data.length,true); v.setUint16(28,name.length,true); v.setUint16(30,0,true); v.setUint16(32,0,true); v.setUint16(34,0,true); v.setUint16(36,0,true); v.setUint32(38,0,true); v.setUint32(42,offset,true); });
+    centrals.push(central,name); offset += local.length + name.length + data.length;
+  }
+  const centralSize = centrals.reduce((n,a)=>n+a.length,0), end = header(22,v=>{v.setUint32(0,0x06054b50,true);v.setUint16(4,0,true);v.setUint16(6,0,true);v.setUint16(8,entries.length,true);v.setUint16(10,entries.length,true);v.setUint32(12,centralSize,true);v.setUint32(16,offset,true);v.setUint16(20,0,true);});
+  return new Blob([...locals,...centrals,end],{type:'application/zip'});
+}
+function dataBackupEntries() {
+  return [
+    { name: 'butcem-veri-yedegi.json', data: JSON.stringify(S,null,2) },
+    ...backupTables(),
+    { name: 'BILGI.txt', data: 'Bütçem veri yedeği\n\nJSON dosyası tüm verileri geri yüklemek içindir. CSV dosyaları tabloları Excel ve benzeri uygulamalarda açmak içindir.\nGeri yükleme için ZIP içindeki JSON dosyasını çıkarıp Bütçem > Yedek ve aktarım > Yedekten geri yükle bölümünden seçin.' }
+  ];
+}
 async function backup() {
-  const prev = S.settings.lastBackup;
-  S.settings.lastBackup = today();
-  const json = JSON.stringify(S);
-  S.settings.lastBackup = prev;
-  if (await giveFile(`butcem-yedek-${today()}.json`, json, 'application/json')) markBackup();
+  const blob = zipBytes(dataBackupEntries());
+  if (await giveFile(\`butcem-veri-yedegi-\${today()}.zip\`, blob, 'application/zip')) markBackup();
+}
+async function fullBackup() {
+  const paths = ['index.html','style.css','core.js','app.js','forms.js','io.js','cloud.js','sw.js','manifest.webmanifest','exceljs.min.js','icon-180.png','icon-512.png'];
+  const entries = dataBackupEntries();
+  entries.push({ name: 'uygulama/README.txt', data: 'Bütçem uygulama dosyaları.\nBu dosyalar uygulamanın kaynak ve web dosyalarıdır. Çalışan uygulamanın barındırılması için HTTPS destekli bir web sunucusuna yüklenmeleri gerekir. Supabase bildirim bağlantısı ve harici kütüphaneler için internet bağlantısı gerekir.' });
+  for (const path of paths) {
+    const response = await fetch(new URL(path, location.href).href, { cache: 'no-store' });
+    if (!response.ok) throw new Error(path + ' dosyası indirilemedi (' + response.status + ')');
+    entries.push({ name: 'uygulama/' + path, data: new Uint8Array(await response.arrayBuffer()) });
+  }
+  const blob = zipBytes(entries);
+  if (await giveFile(\`butcem-tam-yedek-\${today()}.zip\`, blob, 'application/zip')) markBackup();
 }
 function validState(s) {
   return s && s.app === 'butcem' && ['accounts', 'categories', 'tx', 'plans', 'debts', 'budgets'].every(k => Array.isArray(s[k])) && s.settings && s.settings.rates && s.tx.every(t => t.id && t.date && typeof t.amount === 'number');
@@ -286,7 +334,7 @@ function exportICS() {
 }
 
 Object.assign(actions, {
-  backup, restore, undo, import: importFile, template, ics: exportICS,
+  backup, fullBackup, restore, undo, import: importFile, template, ics: exportICS,
   csv: () => exportCSV(S.tx, `butcem-${today()}.csv`),
   xlsx: () => { toast('Excel hazırlanıyor…'); exportXLSX(S.tx, `butcem-${today()}.xlsx`, true).catch(e => alert(e.message)); },
   repc: () => exportCSV(reportList(), `butcem-rapor-${today()}.csv`),
