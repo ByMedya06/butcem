@@ -140,7 +140,7 @@ const views = {
     const saved = Array.isArray(S.settings.homeOrder) ? S.settings.homeOrder.filter(k => order.includes(k)) : [];
     const sequence = [...saved, ...order.filter(k => !saved.includes(k))];
     const tiles = sequence.map((k, i) => homeTile(k, titles[k], bodies[k], i, sequence.length)).join('');
-    return header('Bütçem', `<button class="link" data-act="homeedit">${ui.homeEdit ? 'Bitti' : 'Sırala'}</button><button class="link" data-act="hide">${S.settings.hide ? 'Göster' : 'Gizle'}</button>`) + notes +
+    return header('Bütçem', `<span class="home-actions"><button class="link home-sort" data-act="homeedit">${ui.homeEdit ? 'Bitti' : 'Sırala'}</button><button class="link" data-act="hide">${S.settings.hide ? 'Göster' : 'Gizle'}</button></span>`) + notes +
       (!S.tx.length ? `<h2>Başlarken</h2><div class="card">
         <button class="row" data-act="go" data-v="accounts"><span class="ic">1</span><span class="grow"><b>Hesap bakiyelerini gir</b><span class="sub">Hesaba dokunup açılış bakiyesini yaz</span></span>›</button>
         <button class="row" data-act="rates"><span class="ic">2</span><span class="grow"><b>Kurları gir</b><span class="sub">Dolar, euro, gram altın</span></span>›</button>
