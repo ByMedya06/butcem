@@ -206,3 +206,7 @@ input,select,textarea{font-size:16px!important;}
 .home-actions .home-notif-dot{position:absolute;right:3px;top:3px;width:8px;height:8px;border-radius:50%;background:#e34b55;border:1.5px solid var(--card);box-shadow:0 0 0 1px #e34b5530}
 .home-actions{gap:9px}
 .home-actions .link{width:32px;height:32px}
+
+/* Günlük işlem net sonucu */
+.tx-day-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.tx-day-heading .tx-day-net{font:inherit;white-space:nowrap;text-align:right}
