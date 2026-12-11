@@ -199,3 +199,10 @@ input,select,textarea{font-size:16px!important;}
 .home-actions .home-hide{color:#d94b57!important}
 .home-actions .link{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border-radius:10px}
 .home-actions .link svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+
+/* Özet üst kontrol simgeleri */
+.home-actions .home-search{color:#858b96!important}
+.home-actions .home-notifications{color:#df922e!important;position:relative}
+.home-actions .home-notif-dot{position:absolute;right:3px;top:3px;width:8px;height:8px;border-radius:50%;background:#e34b55;border:1.5px solid var(--card);box-shadow:0 0 0 1px #e34b5530}
+.home-actions{gap:9px}
+.home-actions .link{width:32px;height:32px}
