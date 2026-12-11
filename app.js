@@ -64,7 +64,7 @@ function accRow(a, s, action = 'account') {
   let sub = ACC_TYPES[a.type] || '';
   if (a.type === 'card') { const c = cardInfo(a); sub = c.available === null ? 'Kredi kartı' : `Kullanılabilir ${money(c.available, a.currency)}`; }
   else if (a.currency !== 'TRY') sub = rateOf(a.currency) ? `≈ ${money(v * rateOf(a.currency))}` : 'Kur girilmedi';
-  return `<button class="row" data-act="${action}" data-id="${esc(a.id)}"><span class="ic">${esc(a.icon || '🏦')}</span><span class="grow"><b>${esc(a.name)}</b><span class="sub">${sub}${a.archived ? ' · Arşivde' : ''}</span></span><span class="amt ${v < 0 ? 'out' : ''}">${money(v, a.currency)}</span></button>`;
+  return `<button class="row" data-act="${action}" data-id="${esc(a.id)}"><span class="ic">${esc(a.icon || '🏦')}</span><span class="grow"><b>${esc(a.name)}</b><span class="sub">${sub}${a.archived ? ' · Arşivde' : ''}</span></span><span class="amt ${v > 0 ? 'in' : v < 0 ? 'out' : ''}">${money(v, a.currency)}</span></button>`;
 }
 function budgetData(month) {
   const from = month + '-01', to = month + '-31', r = report('expense', from, to);
