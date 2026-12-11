@@ -125,6 +125,8 @@ const views = {
     const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
     if (!standalone && /iPhone|iPad/.test(navigator.userAgent)) notes += `<div class="note"><b>Önce Ana Ekrana ekle:</b> Safari'de Paylaş düğmesi → “Ana Ekrana Ekle”. Kayıtlarını yalnızca o simgeden açarak gir; Safari ile simge ayrı hafıza kullanır.</div>`;
     const due = up.filter(u => u.date <= addDays(today(), S.settings.remindDays));
+    const notifSignature = due.map(u => [u.kind, u.id, u.date, u.amount].join(':')).join('|');
+    const notifUnread = !!notifSignature && S.settings.homeNotifSeen !== notifSignature;
     if (due.length) notes += `<div class="note">🔔 <b>${due.length} ödeme/tahsilat</b> vakti geldi veya yaklaşıyor.</div>`;
     if (s.missing.length) notes += `<div class="note">${s.missing.map(c => CUR_NAME[c]).join(', ')} kuru girilmediği için toplama katılmadı.<br><button class="btn sm" data-act="rates">Kur gir</button></div>`;
     if (S.tx.length && (!S.settings.lastBackup || S.settings.lastBackup < addDays(today(), -7))) notes += `<div class="note">${S.settings.lastBackup ? 'Son yedek ' + fdate(S.settings.lastBackup) : 'Henüz yedek almadın'}.<br><button class="btn sm" data-act="backup">Şimdi yedekle</button></div>`;
@@ -140,7 +142,12 @@ const views = {
     const saved = Array.isArray(S.settings.homeOrder) ? S.settings.homeOrder.filter(k => order.includes(k)) : [];
     const sequence = [...saved, ...order.filter(k => !saved.includes(k))];
     const tiles = sequence.map((k, i) => homeTile(k, titles[k], bodies[k], i, sequence.length)).join('');
-    return header('Bütçem', `<span class="home-actions"><button class="link home-sort" data-act="homeedit" aria-label="${ui.homeEdit ? 'Sıralamayı bitir' : 'Sırala'}" title="${ui.homeEdit ? 'Sıralamayı bitir' : 'Sırala'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16m0 0-3-3m3 3 3-3M16 20V4m0 0-3 3m3-3 3 3"/></svg></button><button class="link home-hide" data-act="hide" aria-label="${S.settings.hide ? 'Bakiyeleri göster' : 'Bakiyeleri gizle'}" title="${S.settings.hide ? 'Bakiyeleri göster' : 'Bakiyeleri gizle'}"><svg viewBox="0 0 24 24" aria-hidden="true">${S.settings.hide ? '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>' : '<path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a15.8 15.8 0 0 1-3.1 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.1 0 2.1-.2 3-.5"/>'}</svg></button></span>`) + notes +
+    return header('Bütçem', `<span class="home-actions">
+      <button class="link home-sort" data-act="homeedit" aria-label="${ui.homeEdit ? 'Sıralamayı bitir' : 'Sırala'}" title="${ui.homeEdit ? 'Sıralamayı bitir' : 'Sırala'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16m0 0-3-3m3 3 3-3M16 20V4m0 0-3 3m3-3 3 3"/></svg></button>
+      <button class="link home-hide" data-act="hide" aria-label="${S.settings.hide ? 'Bakiyeleri göster' : 'Bakiyeleri gizle'}" title="${S.settings.hide ? 'Bakiyeleri göster' : 'Bakiyeleri gizle'}"><svg viewBox="0 0 24 24" aria-hidden="true">${S.settings.hide ? '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>' : '<path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a15.8 15.8 0 0 1-3.1 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.1 0 2.1-.2 3-.5"/>'}</svg></button>
+      <button class="link home-search" data-act="homesearch" aria-label="Ara" title="Ara"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button>
+      <button class="link home-notifications" data-act="homenotifications" aria-label="Bildirimler" title="Bildirimler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>${notifUnread ? '<i class="home-notif-dot"></i>' : ''}</button>
+    </span>`) + notes +
       (!S.tx.length ? `<h2>Başlarken</h2><div class="card">
         <button class="row" data-act="go" data-v="accounts"><span class="ic">1</span><span class="grow"><b>Hesap bakiyelerini gir</b><span class="sub">Hesaba dokunup açılış bakiyesini yaz</span></span>›</button>
         <button class="row" data-act="rates"><span class="ic">2</span><span class="grow"><b>Kurları gir</b><span class="sub">Dolar, euro, gram altın</span></span>›</button>
@@ -293,6 +300,15 @@ function range() {
 }
 
 const ICONS = { home: '<path d="M3 11l9-7 9 7M5 10v10h14V10"/>', txs: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', reports: '<path d="M12 3a9 9 0 109 9h-9zM16 3.5A9 9 0 0120.500 8H16z"/>', menu: '<path d="M4 6h16M4 12h16M4 18h16"/>' };
+
+function openHomeNotifications() {
+  const list = upcoming().filter(u => u.date <= addDays(today(), S.settings.remindDays));
+  S.settings.homeNotifSeen = list.map(u => [u.kind, u.id, u.date, u.amount].join(':')).join('|');
+  save();
+  render();
+  sheet('Bildirimler', list.length ? `<div class="card">${list.map(dueRow).join('')}</div>` : empty('Şu anda yaklaşan ödeme veya tahsilat bildirimi yok.'));
+}
+
 function render() {
   const v = ui.sub || ui.tab;
   $('main').innerHTML = views[v]();
