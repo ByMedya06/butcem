@@ -462,6 +462,8 @@ const actions = {
   account: d => accountForm(d.id), category: d => categoryForm(d.id), plan: d => planForm(d.id), debt: d => debtForm(d.id), debtview: d => debtView(d.id), budget: d => budgetForm(d.id), rates: ratesForm,
   quickmanage: quickEntryManage, quicknew: () => quickEntryForm(), quickedit: d => quickEntryForm(d.id), quickadd: d => quickEntryAdd(d.id),
   homeedit: () => { ui.homeEdit = !ui.homeEdit; render(); },
+  homesearch: () => { ui.tab = 'txs'; ui.sub = null; ui.q = ''; render(); const input = $('#q'); if (input) input.focus(); },
+  homenotifications: () => openHomeNotifications(),
   homemove: d => {
     const keys = ['accounts', 'upcoming', 'budget', 'quick'], saved = Array.isArray(S.settings.homeOrder) ? S.settings.homeOrder.filter(k => keys.includes(k)) : [];
     const order = [...saved, ...keys.filter(k => !saved.includes(k))], i = order.indexOf(d.key), j = i + Number(d.d);
