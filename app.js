@@ -235,7 +235,7 @@ const views = {
   },
   data() {
     return back('Yedek ve aktarım') +
-      `<h2>Tam yedek (her şey)</h2><div class="card pad"><p class="sub">${S.settings.lastBackup ? 'Son yedek: ' + fdate(S.settings.lastBackup) : 'Henüz yedek alınmadı.'} Açılan paylaşım menüsünde “Dosyalara Kaydet” → iCloud Drive seç.</p><button class="btn full" data-act="backup">Yedek al</button><button class="btn sec full" data-act="restore">Yedekten geri yükle</button><button class="btn danger full" data-act="undo">Son içe aktarma/geri yüklemeyi geri al</button></div>
+      `<h2>Tam yedek (her şey)</h2><div class="card pad"><p class="sub">${S.settings.lastBackup ? 'Son yedek: ' + fdate(S.settings.lastBackup) : 'Henüz yedek alınmadı.'} Yedek dosyasını “Dosyalara Kaydet” ile iCloud Drive’a veya Google Drive’a kaydedebilirsin. Google Drive için Dosyalar uygulamasında Drive konumu etkin olmalı.</p><button class="btn full" data-act="backup">Yedek al</button><button class="btn sec full" data-act="restore">Yedekten geri yükle</button><button class="btn danger full" data-act="undo">Son içe aktarma/geri yüklemeyi geri al</button></div>
       <h2>Excel ve CSV</h2><div class="card pad"><div class="two"><button class="btn sec" data-act="xlsx">Excel dışa aktar</button><button class="btn sec" data-act="csv">CSV dışa aktar</button></div><button class="btn full" data-act="import">Excel / CSV içe aktar</button><button class="btn sec full" data-act="template">Örnek şablon indir</button><p class="sub" style="margin-top:10px">Excel/CSV içe aktarma yalnızca işlemleri ekler. Eksiksiz taşıma için “Yedek al” kullan.</p></div>
       <h2>Sıfırlama</h2><div class="card pad"><button class="btn danger" data-act="wipe">Tüm verileri sil</button></div><input type="file" id="file" hidden>`;
   },
