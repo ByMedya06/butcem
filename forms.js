@@ -45,7 +45,7 @@ function txForm(init = {}, ctx = {}) {
     };
     let amountValue = $('#amt', p).value || '';
     const paintAmount = () => { $('#amt', p).value = amountValue; };
-    $('#txkeypad button', p).forEach(button => button.onclick = () => {
+    $$('#txkeypad button', p).forEach(button => button.onclick = () => {
       const key = button.dataset.key;
       if (key === 'C') amountValue = '';
       else if (key === '⌫') amountValue = amountValue.slice(0, -1);
