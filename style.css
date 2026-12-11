@@ -170,10 +170,10 @@ input,select,textarea{font-size:16px!important;}
 #ftype button[data-k="expense"].on{background:#d94b57!important;color:#fff!important}
 #ftype button[data-k="income"].on{background:#238653!important;color:#fff!important}
 #ftype button[data-k="transfer"].on{background:#68676f!important;color:#fff!important}
-/* Yeni işlem: normal durumda renkli, seçildiğinde beyaz zeminli seçenekler */
-#ftype button[data-k="expense"]{background:#d94b57!important;color:#fff!important}
-#ftype button[data-k="income"]{background:#238653!important;color:#fff!important}
-#ftype button[data-k="transfer"]{background:#68676f!important;color:#fff!important}
-#ftype button[data-k="expense"].on{background:#fff!important;color:#c94b57!important}
-#ftype button[data-k="income"].on{background:#fff!important;color:#238653!important}
-#ftype button[data-k="transfer"].on{background:#fff!important;color:#68676f!important}
+/* Yeni işlem: normal durumda beyaz zemin, seçilince renkli zemin ve beyaz yazı */
+#ftype button[data-k="expense"]{background:#fff!important;color:#c94b57!important}
+#ftype button[data-k="income"]{background:#fff!important;color:#238653!important}
+#ftype button[data-k="transfer"]{background:#fff!important;color:#68676f!important}
+#ftype button[data-k="expense"].on{background:#d94b57!important;color:#fff!important}
+#ftype button[data-k="income"].on{background:#238653!important;color:#fff!important}
+#ftype button[data-k="transfer"].on{background:#68676f!important;color:#fff!important}
