@@ -15,7 +15,7 @@ function txForm(init = {}, ctx = {}) {
       <div class="seg tx-type" id="ftype">${['expense', 'income', 'transfer'].map(k => `<button type="button" data-k="${k}">${k === 'transfer' ? 'Transfer' : TYPE_NAME[k]}</button>`).join('')}</div>
       <div class="tx-amount-area"><label>Tutar <span id="c1"></span></label><input class="money tx-amount" id="amt" inputmode="none" readonly aria-label="İşlem tutarı" placeholder="0,00" value="${t.amount ? String(t.amount).replace('.', ',') : ''}"></div>
       <div class="tx-keypad" id="txkeypad" aria-label="Sayısal tuş takımı">
-        ${['1','2','3','4','5','6','7','8','9','C','0','⌫'].map(k => `<button type="button" data-key="${k}" aria-label="${k === 'C' ? 'Temizle' : k === '⌫' ? 'Son rakamı sil' : k}">${k}</button>`).join('')}
+        ${['1','2','3','4','5','6','7','8','9',',','0','⌫'].map(k => `<button type="button" data-key="${k}" aria-label="${k === ',' ? 'Ondalık ayırıcı' : k === '⌫' ? 'Son rakamı sil' : k}">${k}</button>`).join('')}
       </div>
       <div class="tx-details-grid">
         <div id="wcat">${field('Kategori', '<select id="cat"></select>')}</div>
