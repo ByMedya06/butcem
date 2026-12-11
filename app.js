@@ -285,8 +285,21 @@ function txList() {
   const head = `<p class="sub" style="margin:0 4px">${l.length} kayıt · Gelir <span class="in">${money(inc)}</span> · Gider <span class="out">${money(exp)}</span></p>`;
   if (!l.length) return head + '<div style="margin-top:10px">' + empty('Kayıt bulunamadı.') + '</div>';
   let out = head, day = '';
+  const daily = {};
+  for (const t of l) {
+    if (!daily[t.date]) daily[t.date] = { income: 0, expense: 0 };
+    if (t.type === 'income') daily[t.date].income += txValueTRY(t);
+    else if (t.type === 'expense') daily[t.date].expense += txValueTRY(t);
+  }
   for (const t of l.slice(0, ui.limit)) {
-    if (t.date !== day) { if (day) out += '</div>'; day = t.date; out += `<h2>${fdate(day, { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' })}</h2><div class="card">`; }
+    if (t.date !== day) {
+      if (day) out += '</div>';
+      day = t.date;
+      const net = daily[day].income - daily[day].expense;
+      const netLabel = (net > 0 ? '+' : net < 0 ? '−' : '') + money(Math.abs(net));
+      const netColor = net > 0 ? 'var(--in)' : net < 0 ? 'var(--out)' : 'var(--mut)';
+      out += `<h2 class="tx-day-heading"><span>${fdate(day, { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' })}</span><span class="tx-day-net" style="color:${netColor}">${netLabel}</span></h2><div class="card">`;
+    }
     out += txRow(t);
   }
   return out + '</div>' + (l.length > ui.limit ? '<button class="btn sec full" data-act="more">Daha fazla göster</button>' : '');
