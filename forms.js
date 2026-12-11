@@ -61,6 +61,12 @@ function txForm(init = {}, ctx = {}) {
       paintAmount();
     });
     $$('#ftype button', p).forEach(b => b.onclick = () => { type = b.dataset.k; sync(true); });
+    let lastTxDate = $('#date', p).value;
+    $('#date', p).onchange = () => {
+      const statementDate = $('#statementDate', p).value;
+      if (!statementDate || statementDate === lastTxDate) $('#statementDate', p).value = $('#date', p).value;
+      lastTxDate = $('#date', p).value;
+    };
     $('#acc', p).onchange = () => { $('#rate', p).value = ''; sync(); };
     $('#to', p).onchange = () => sync();
     sync(true);
