@@ -11,12 +11,19 @@ function txForm(init = {}, ctx = {}) {
   const isNew = !t.id;
   const noteSuggestions = [...new Set([...S.tx].sort((a, b) => (b.created || 0) - (a.created || 0)).map(x => String(x.note || '').trim()).filter(Boolean))].slice(0, 40);
   sheet(isNew ? 'Yeni işlem' : 'İşlemi düzenle', `
-    <div class="seg" id="ftype">${['expense', 'income', 'transfer'].map(k => `<button type="button" data-k="${k}">${k === 'transfer' ? 'Transfer' : TYPE_NAME[k]}</button>`).join('')}</div>
-    <div class="two tx-main-row"><div><label>Tutar <span id="c1"></span></label><input class="money" id="amt" inputmode="decimal" placeholder="0,00" value="${edit(t.amount)}"></div>
-    <div id="wcat">${field('Kategori', '<select id="cat"></select>')}</div></div>
-    <div class="two tx-account-row"><div>${field('Hesap', `<select id="acc">${accOpts(t.accountId, a => ctx.allowInvestment || a.currency === 'TRY' || a.id === t.accountId)}</select>`)}</div>
-    <div id="wto">${field('Hedef hesap', `<select id="to">${accOpts(t.toAccountId || (S.accounts.find(a => !a.archived && a.id !== t.accountId && (ctx.allowInvestment || a.currency === 'TRY')) || {}).id, a => ctx.allowInvestment || a.currency === 'TRY' || a.id === t.toAccountId)}</select>`)}</div>
-    <div id="wdate">${field('Tarih', `<input type="date" id="date" value="${t.date}">`)}</div></div>
+    <div class="tx-entry">
+      <div class="seg tx-type" id="ftype">${['expense', 'income', 'transfer'].map(k => `<button type="button" data-k="${k}">${k === 'transfer' ? 'Transfer' : TYPE_NAME[k]}</button>`).join('')}</div>
+      <div class="tx-amount-area"><label>Tutar <span id="c1"></span></label><input class="money tx-amount" id="amt" inputmode="none" readonly aria-label="İşlem tutarı" placeholder="0,00" value="${t.amount ? String(t.amount).replace('.', ',') : ''}"></div>
+      <div class="tx-keypad" id="txkeypad" aria-label="Sayısal tuş takımı">
+        ${['1','2','3','4','5','6','7','8','9','C','0','⌫'].map(k => `<button type="button" data-key="${k}" aria-label="${k === 'C' ? 'Temizle' : k === '⌫' ? 'Son rakamı sil' : k}">${k}</button>`).join('')}
+      </div>
+      <div class="tx-details-grid">
+        <div id="wcat">${field('Kategori', '<select id="cat"></select>')}</div>
+        <div id="wdate">${field('Tarih', `<input type="date" id="date" value="${t.date}">`)}</div>
+        <div>${field('Hesap', `<select id="acc">${accOpts(t.accountId, a => ctx.allowInvestment || a.currency === 'TRY' || a.id === t.accountId)}</select>`)}</div>
+        <div id="wto">${field('Hedef hesap', `<select id="to">${accOpts(t.toAccountId || (S.accounts.find(a => !a.archived && a.id !== t.accountId && (ctx.allowInvestment || a.currency === 'TRY')) || {}).id, a => ctx.allowInvestment || a.currency === 'TRY' || a.id === t.toAccountId)}</select>`)}</div>
+      </div>
+    </div>
     <div id="wtoamt"><label>Hedefe geçen miktar <span id="c2"></span></label><input id="toamt" inputmode="decimal" value="${edit(t.toAmount)}"></div>
     <div id="wrate">${field('Kur (1 birim kaç ₺)', `<input id="rate" inputmode="decimal" value="${edit(t.rate)}">`)}</div>
     ${field('Not', `<input id="note" list="note-suggestions" value="${esc(t.note)}" placeholder="İsteğe bağlı">`)}
@@ -36,7 +43,22 @@ function txForm(init = {}, ctx = {}) {
       $('#winst', p).hidden = !(isNew && !ctx.planId && type === 'expense' && a.type === 'card');
       if (typeChanged && !tr) $('#cat', p).innerHTML = catOpts(type, $('#cat', p).value || t.categoryId);
     };
-    $$('#ftype button', p).forEach(b => b.onclick = () => { type = b.dataset.k; sync(true); });
+    let amountValue = $('#amt', p).value || '';
+    const paintAmount = () => { $('#amt', p).value = amountValue; };
+    $('#txkeypad button', p).forEach(button => button.onclick = () => {
+      const key = button.dataset.key;
+      if (key === 'C') amountValue = '';
+      else if (key === '⌫') amountValue = amountValue.slice(0, -1);
+      else if (key === ',') { if (!amountValue.includes(',')) amountValue = (amountValue || '0') + ','; }
+      else {
+        const decimals = accById($('#acc', p).value)?.currency === 'XAU' ? 4 : 2;
+        const fraction = amountValue.split(',')[1] || '';
+        if (amountValue.includes(',') && fraction.length >= decimals) return;
+        amountValue = (amountValue === '0' ? '' : amountValue) + key;
+      }
+      paintAmount();
+    });
+    $('#ftype button', p).forEach(b => b.onclick = () => { type = b.dataset.k; sync(true); });
     $('#acc', p).onchange = () => { $('#rate', p).value = ''; sync(); };
     $('#to', p).onchange = () => sync();
     sync(true);
