@@ -296,7 +296,7 @@ function txList() {
       if (day) out += '</div>';
       day = t.date;
       const net = daily[day].income - daily[day].expense;
-      const netLabel = (net > 0 ? '+' : net < 0 ? '−' : '') + money(Math.abs(net));
+      const netLabel = (net > 0 ? '+' : net < 0 ? '−' : '') + nf(2).format(Math.abs(net));
       const netColor = net > 0 ? 'var(--in)' : net < 0 ? 'var(--out)' : 'var(--mut)';
       out += `<h2 class="tx-day-heading"><span>${fdate(day, { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' })}</span><span class="tx-day-net" style="color:${netColor}">${netLabel}</span></h2><div class="card">`;
     }
