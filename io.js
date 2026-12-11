@@ -50,7 +50,7 @@ function dataBackupEntries() {
 }
 async function backup() {
   const blob = zipBytes(dataBackupEntries());
-  if (await giveFile(\`butcem-veri-yedegi-\${today()}.zip\`, blob, 'application/zip')) markBackup();
+  if (await giveFile(`butcem-veri-yedegi-${today()}.zip`, blob, 'application/zip')) markBackup();
 }
 async function fullBackup() {
   const paths = ['index.html','style.css','core.js','app.js','forms.js','io.js','cloud.js','sw.js','manifest.webmanifest','exceljs.min.js','icon-180.png','icon-512.png'];
@@ -62,7 +62,7 @@ async function fullBackup() {
     entries.push({ name: 'uygulama/' + path, data: new Uint8Array(await response.arrayBuffer()) });
   }
   const blob = zipBytes(entries);
-  if (await giveFile(\`butcem-tam-yedek-\${today()}.zip\`, blob, 'application/zip')) markBackup();
+  if (await giveFile(`butcem-tam-yedek-${today()}.zip`, blob, 'application/zip')) markBackup();
 }
 function validState(s) {
   return s && s.app === 'butcem' && ['accounts', 'categories', 'tx', 'plans', 'debts', 'budgets'].every(k => Array.isArray(s[k])) && s.settings && s.settings.rates && s.tx.every(t => t.id && t.date && typeof t.amount === 'number');
