@@ -20,6 +20,7 @@ function txForm(init = {}, ctx = {}) {
       <div class="tx-details-grid">
         <div id="wcat">${field('Kategori', '<select id="cat"></select>')}</div>
         <div id="wdate">${field('Tarih', `<input type="date" id="date" value="${t.date}">`)}</div>
+        <div id="wstatement">${field('Ekstreye yansıma tarihi', `<input type="date" id="statementDate" value="${t.statementDate || t.date}">`)}</div>
         <div>${field('Hesap', `<select id="acc">${accOpts(t.accountId, a => ctx.allowInvestment || a.currency === 'TRY' || a.id === t.accountId)}</select>`)}</div>
         <div id="wto">${field('Hedef hesap', `<select id="to">${accOpts(t.toAccountId || (S.accounts.find(a => !a.archived && a.id !== t.accountId && (ctx.allowInvestment || a.currency === 'TRY')) || {}).id, a => ctx.allowInvestment || a.currency === 'TRY' || a.id === t.toAccountId)}</select>`)}</div>
       </div>
@@ -36,6 +37,7 @@ function txForm(init = {}, ctx = {}) {
       const a = accById($('#acc', p).value), b = accById($('#to', p).value), tr = type === 'transfer';
       $('#c1', p).textContent = '(' + SYM[a.currency] + ')';
       $('#wto', p).hidden = !tr; $('#wdate', p).hidden = tr; $('#wcat', p).hidden = tr;
+      $('#wstatement', p).hidden = !(type === 'expense' && a.type === 'card');
       $('#wtoamt', p).hidden = !(tr && a.currency !== b.currency);
       if (b) $('#c2', p).textContent = '(' + SYM[b.currency] + ')';
       $('#wrate', p).hidden = tr || a.currency === 'TRY';
@@ -68,6 +70,10 @@ function txForm(init = {}, ctx = {}) {
       if (!date) return toast('Tarih seç');
       const n = { id: t.id || uid(), created: t.created || Date.now(), type, date, amount, accountId: a.id, note: $('#note', p).value.trim(), categoryId: type === 'transfer' ? '' : $('#cat', p).value };
       if (t.planId) n.planId = t.planId;
+      if (type === 'expense' && a.type === 'card') {
+        const statementDate = $('#statementDate', p).value || date;
+        if (statementDate !== date) n.statementDate = statementDate;
+      }
       if (t.inst) n.inst = t.inst;
       if (t.cardPaymentId) n.cardPaymentId = t.cardPaymentId;
       if (t.planPaymentId) n.planPaymentId = t.planPaymentId;
