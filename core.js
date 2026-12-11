@@ -119,7 +119,15 @@ function cardInfo(a, now = today()) {
     const c = parseD(cycleCut);
     let due = dayIn(c.getFullYear(), c.getMonth(), a.dueDay || 10);
     if (due <= cycleCut) due = dayIn(c.getFullYear(), c.getMonth() + 1, a.dueDay || 10);
-    const stmt = Math.max(0, -balances(cycleCut > now ? now : cycleCut)[a.id]);
+    const asOf = cycleCut > now ? now : cycleCut;
+    let statementBalance = balances(asOf)[a.id];
+    // Kart harcamasının işlem tarihi bakiyeyi, ekstre tarihi ise hesap kesim dönemini belirler.
+    for (const t of S.tx) if (!t.cardPaymentId && t.type === 'expense' && t.accountId === a.id && t.date <= asOf) {
+      const statementDate = t.statementDate || t.date;
+      if (t.date <= cycleCut && statementDate > cycleCut) statementBalance += t.amount;
+      else if (t.date > cycleCut && statementDate <= cycleCut) statementBalance -= t.amount;
+    }
+    const stmt = Math.max(0, -statementBalance);
     let paid = 0;
     for (const p of (S.cardPayments || [])) if (p.cardId === a.id && p.date > cycleCut && p.date <= now) paid += p.toAmount ?? p.amount;
     for (const t of S.tx) if (!t.cardPaymentId && t.date > cycleCut && t.date <= now) {
