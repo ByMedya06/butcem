@@ -7,7 +7,7 @@ const NF2 = nf(2), NFG = new Intl.NumberFormat('tr-TR', { maximumFractionDigits:
 const money = (v, c = 'TRY') => {
   if (S.settings.hide) return '••••';
   if (Math.abs(v) < 0.00005) v = 0;
-  return c === 'XAU' ? NFG.format(v) + ' gr' : (v < 0 ? '-' : '') + SYM[c] + NF2.format(Math.abs(v));
+  return c === 'XAU' ? NFG.format(v) + ' gr' : (v < 0 ? '-' : '') + NF2.format(Math.abs(v));
 };
 const edit = v => v || v === 0 ? String(rnd(v, 6)).replace('.', ',') : '';
 const fdate = (s, o = { day: 'numeric', month: 'short', year: 'numeric' }) => parseD(s).toLocaleDateString('tr-TR', o);
