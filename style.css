@@ -210,3 +210,6 @@ input,select,textarea{font-size:16px!important;}
 /* Günlük işlem net sonucu */
 .tx-day-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 .tx-day-heading .tx-day-net{font:inherit;white-space:nowrap;text-align:right}
+
+:root[data-theme=light-pink]{--bg:#fbf2f6;--card:#fff;--ink:#382832;--mut:#88717e;--line:#eedde6;--brand:#d85b98;--brand2:#873b68;--soft:#f8e5ef;--in:#178a55;--out:#d33e4c;--tr:#77777f;--warn:#a86a07;--warnbg:#fdf1d8;--shadow:0 1px 2px #35152510,0 6px 20px #3515250d;color-scheme:light}
+:root[data-theme=dark-pink]{--bg:#211720;--card:#30222e;--ink:#f8edf4;--mut:#c0a8b7;--line:#4b3545;--brand:#ed83b8;--brand2:#773c60;--soft:#432b3b;--in:#78d3a7;--out:#ff7885;--tr:#b2a8b9;--warn:#edc16e;--warnbg:#46351f;--shadow:none;color-scheme:dark}
