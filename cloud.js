@@ -56,6 +56,9 @@
     const { data: prefs, error: prefError } = await client.from("notification_settings").select("enabled").eq("user_id", user.id).maybeSingle();
     if (prefError) throw prefError;
     if (!prefs || !prefs.enabled) return;
+    // Uygulamadaki "kaç gün önceden" ayarı sunucuya da yansısın.
+    const { error: leadError } = await client.from("notification_settings").update({ lead_days: Number(S.settings.remindDays || 0), updated_at: new Date().toISOString() }).eq("user_id", user.id);
+    if (leadError) throw leadError;
     const { data: existing, error: existingError } = await client.from("reminder_plans")
       .select("plan_id,start_date,due_date,frequency,every_n,end_date,occurrence_limit,completed_occurrences,month_end,enabled")
       .eq("user_id", user.id);
