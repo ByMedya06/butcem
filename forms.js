@@ -442,7 +442,16 @@ function payCard(id) {
 
 function orphanSheet() {
   const l = orphans();
-  sheet('Gizli ödeme kayıtları', l.length ? `<p class="sub">Bu ödemeler işlem listesinde yok ama bakiyeni düşürüyor. Gerçekten yaptığın ödemeyse bırak; sildiğin ya da yanlış olan kaydı kaldır.</p><div class="card">${l.map(o => { const a = accById(o.accountId) || { name: '?', currency: 'TRY' }; return `<div class="row"><span class="grow"><b>${esc(o.title)}</b><span class="sub">${fdate(o.date)} · ${esc(a.name)} · ${money(o.amount, a.currency)}</span></span><button class="link" data-k="${esc(o.key)}">Kaldır</button></div>`; }).join('')}</div>` : empty('Gizli kayıt kalmadı.'), p => {
+  sheet('Gizli ödeme kayıtları', l.length ? `<p class="sub">Bu ödemeler işlem listesinde yok ama bakiyeni düşürüyor. Gerçekten yaptığın ödemeyse listeye ekle (bakiye değişmez); yanlış olanı kaldır (tutar geri döner).</p><div class="card">${l.map(o => { const a = accById(o.accountId) || { name: '?', currency: 'TRY' }; return `<div class="row"><span class="grow"><b>${esc(o.title)}</b><span class="sub">${fdate(o.date)} · ${esc(a.name)} · ${money(o.amount, a.currency)}</span></span><span><button class="link" data-add="${esc(o.key)}">Listeye ekle</button> <button class="link" data-k="${esc(o.key)}">Kaldır</button></span></div>`; }).join('')}</div>` : empty('Gizli kayıt kalmadı.'), p => {
+    $$('[data-add]', p).forEach(b => b.onclick = () => {
+      const [kind, id] = b.dataset.add.split(':');
+      if (kind === 'p') { const x = S.planPayments.find(y => y.planPaymentId === id); S.tx.push({ ...x, id: uid() }); }
+      else {
+        const x = S.cardPayments.find(y => y.id === id), card = accById(x.cardId) || { name: 'Kart' };
+        S.tx.push({ id: uid(), created: x.created || Date.now(), type: 'transfer', date: x.date, amount: x.amount, toAmount: x.toAmount ?? x.amount, accountId: x.fromAccountId, toAccountId: x.cardId, categoryId: '', note: card.name + ' ödemesi', rate: x.rate, cardPaymentId: x.id });
+      }
+      commit('Listeye eklendi'); orphanSheet();
+    });
     $$('[data-k]', p).forEach(b => b.onclick = () => {
       if (!confirm('Kayıt kaldırılsın mı? Tutar hesaba geri döner.')) return;
       const [kind, id] = b.dataset.k.split(':');
