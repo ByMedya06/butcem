@@ -1,6 +1,6 @@
 /* Dosyaları güncellediğinde VERSION değerini artır */
-const VERSION = 'butcem-1.3.46';
-const FILES = ['./', 'index.html', 'style.css', 'core.js', 'app.js', 'forms.js', 'cloud.js', 'io.js', 'exceljs.min.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+const VERSION = 'butcem-1.3.47';
+const FILES = ['./', 'index.html', 'style.css', 'core.js', 'app.js', 'forms.js', 'cloud.js', 'io.js', 'supabase.js', 'exceljs.min.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('butcem-') && x !== VERSION).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

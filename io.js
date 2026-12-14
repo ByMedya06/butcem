@@ -45,7 +45,7 @@ function dataBackupEntries() {
   return [
     { name: 'butcem-veri-yedegi.json', data: JSON.stringify(S,null,2) },
     ...backupTables(),
-    { name: 'BILGI.txt', data: 'Bütçem veri yedeği\n\nJSON dosyası tüm verileri geri yüklemek içindir. CSV dosyaları tabloları Excel ve benzeri uygulamalarda açmak içindir.\nGeri yükleme için ZIP içindeki JSON dosyasını çıkarıp Bütçem > Yedek ve aktarım > Yedekten geri yükle bölümünden seçin.' }
+    { name: 'BILGI.txt', data: 'Bütçem veri yedeği\n\nJSON dosyası tüm verileri geri yüklemek içindir. CSV dosyaları tabloları Excel ve benzeri uygulamalarda açmak içindir.\nGeri yükleme için bu ZIP dosyasını Bütçem > Yedek ve aktarım bölümünden doğrudan seçin.' }
   ];
 }
 async function backup() {
@@ -53,7 +53,7 @@ async function backup() {
   if (await giveFile(`butcem-veri-yedegi-${today()}.zip`, blob, 'application/zip')) markBackup();
 }
 async function fullBackup() {
-  const paths = ['index.html','style.css','core.js','app.js','forms.js','io.js','cloud.js','sw.js','manifest.webmanifest','exceljs.min.js','icon-180.png','icon-512.png','supabase/schema.sql','supabase/functions/send-due-reminders/index.ts'];
+  const paths = ['index.html','style.css','core.js','app.js','forms.js','io.js','cloud.js','supabase.js','sw.js','manifest.webmanifest','exceljs.min.js','icon-180.png','icon-512.png','supabase/schema.sql','supabase/functions/send-due-reminders/index.ts'];
   const entries = dataBackupEntries();
   entries.push({ name: 'uygulama/README.txt', data: 'Bütçem uygulama dosyaları.\nBu dosyalar uygulamanın kaynak ve web dosyalarıdır. Çalışan uygulamanın barındırılması için HTTPS destekli bir web sunucusuna yüklenmeleri gerekir. Supabase bildirim bağlantısı ve harici kütüphaneler için internet bağlantısı gerekir.' });
   for (const path of paths) {
@@ -69,9 +69,26 @@ function validState(s) {
 }
 async function snapshot() { await idbSet('undo', JSON.parse(JSON.stringify(S))); }
 function pickFile(accept, cb) { const f = $('#file'); f.accept = accept; f.value = ''; f.onchange = () => f.files[0] && cb(f.files[0]); f.click(); }
+async function unzipBackup(file) {
+  const buf = new Uint8Array(await file.arrayBuffer()), v = new DataView(buf.buffer), dec = new TextDecoder();
+  let end = buf.length - 22;
+  while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) throw new Error('ZIP okunamadı');
+  for (let i = 0, p = v.getUint32(end + 16, true); i < v.getUint16(end + 10, true); i++) {
+    const method = v.getUint16(p + 10, true), size = v.getUint32(p + 20, true), nameLen = v.getUint16(p + 28, true), local = v.getUint32(p + 42, true);
+    const name = dec.decode(buf.subarray(p + 46, p + 46 + nameLen));
+    if (name.endsWith('butcem-veri-yedegi.json')) {
+      const start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true), data = buf.subarray(start, start + size);
+      if (method === 0) return dec.decode(data);
+      return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    }
+    p += 46 + nameLen + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+  }
+  throw new Error('ZIP içinde yedek dosyası yok');
+}
 function restore() {
-  pickFile('.json,application/json', async file => {
-    let s; try { s = JSON.parse(await file.text()); } catch (e) { s = null; }
+  pickFile('.zip,.json,application/zip,application/json', async file => {
+    let s; try { s = JSON.parse(/\.zip$/i.test(file.name) ? await unzipBackup(file) : await file.text()); } catch (e) { s = null; }
     if (!validState(s)) return alert('Bu dosya bir Bütçem yedeği değil veya bozuk.');
     if (!confirm(`Yedekte ${s.tx.length} işlem, ${s.accounts.length} hesap var. Mevcut veriler bununla DEĞİŞTİRİLECEK. Devam?`)) return;
     await snapshot(); S = s; if (!Array.isArray(S.cardPayments)) S.cardPayments = []; if (!Array.isArray(S.planPayments)) S.planPayments = []; for (const t of S.tx) if (t.planId && !t.planPaymentId) { t.planPaymentId = uid(); S.planPayments.push({ ...t, id: uid(), planPaymentId: t.planPaymentId }); } applyTheme(); commit('Yedek geri yüklendi');

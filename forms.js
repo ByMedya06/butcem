@@ -118,7 +118,7 @@ function txForm(init = {}, ctx = {}) {
         S.tx[S.tx.findIndex(x => x.id === t.id)] = n;
       } else if (isNew && inst > 1) {
         const group = uid(), each = rq(amount / inst, a.currency);
-        for (let i = 0; i < inst; i++) S.tx.push({ ...n, id: uid(), date: addMonths(date, i), amount: i === inst - 1 ? rq(amount - each * (inst - 1), a.currency) : each, inst: { group, i: i + 1, n: inst } });
+        for (let i = 0; i < inst; i++) S.tx.push({ ...n, id: uid(), date: addMonths(date, i), amount: i === inst - 1 ? rq(amount - each * (inst - 1), a.currency) : each, inst: { group, i: i + 1, n: inst }, ...(n.statementDate ? { statementDate: addMonths(n.statementDate, i) } : {}) });
       } else if (isNew && date > today()) {
         S.plans.push({ id: uid(), name: n.note || (catById(n.categoryId) || {}).name || TYPE_NAME[type], type, amount, accountId: a.id, toAccountId: n.toAccountId, toAmount: n.toAmount, categoryId: n.categoryId, note: n.note, freq: 'once', every: 1, start: date, end: '', count: 0, done: 0, auto: false });
         closeSheet(); return commit('İleri tarihli olduğu için Planlar’a eklendi');
@@ -127,25 +127,12 @@ function txForm(init = {}, ctx = {}) {
       closeSheet(); commit('Kaydedildi');
     };
     if (!isNew) {
-      $('#copy', p).onclick = () => { const c = { ...t, date: today() }; delete c.id; delete c.created; delete c.inst; delete c.planId; delete c.cardPaymentId; txForm(c); };
+      $('#copy', p).onclick = () => { const c = { ...t, date: today() }; delete c.id; delete c.created; delete c.inst; delete c.planId; delete c.cardPaymentId; delete c.planPaymentId; delete c.debtId; delete c.statementDate; txForm(c); };
       $('#del', p).onclick = () => {
-        if (!confirm('Bu işlem silinsin mi?')) return;
-        // Kredi kartı ödeme hareketi silinse bile bağımsız ödeme kaydı korunur.
-        const card = accById(t.toAccountId);
-        if (t.type === 'transfer' && card && card.type === 'card' && String(t.note || '').endsWith(' ödemesi')) {
-          const id = t.cardPaymentId || uid();
-          t.cardPaymentId = id;
-          const payment = { id, cardId: card.id, fromAccountId: t.accountId, date: t.date, amount: t.amount, toAmount: t.toAmount ?? t.amount, rate: t.rate, created: t.created };
-          const pi = (S.cardPayments || (S.cardPayments = [])).findIndex(x => x.id === id);
-          if (pi >= 0) S.cardPayments[pi] = payment; else S.cardPayments.push(payment);
-        }
-        // Planlı ödeme hareketi silinse de ödeme defterinde kalmalı.
-        if (t.planId || t.planPaymentId) {
-          const id = t.planPaymentId || uid();
-          t.planPaymentId = id;
-          const pi = (S.planPayments || (S.planPayments = [])).findIndex(x => x.planPaymentId === id);
-          if (pi < 0) (S.planPayments || (S.planPayments = [])).push({ ...t, id: uid(), planPaymentId: id });
-        }
+        if (!confirm(t.planPaymentId ? 'Bu ödeme silinsin mi? Para hesaba geri döner; plan bu dönemi ödenmiş saymaya devam eder.' : 'Bu işlem silinsin mi?')) return;
+        // Silinen ödemenin bakiye kaydı da kaldırılır; para hesaba geri döner.
+        if (t.cardPaymentId) S.cardPayments = (S.cardPayments || []).filter(x => x.id !== t.cardPaymentId);
+        if (t.planPaymentId) S.planPayments = (S.planPayments || []).filter(x => x.planPaymentId !== t.planPaymentId);
         if (t.inst && confirm('Bu taksitli alışverişin TÜM taksitleri silinsin mi?\n(İptal: yalnızca bu taksit)')) S.tx = S.tx.filter(x => !(x.inst && x.inst.group === t.inst.group));
         else S.tx = S.tx.filter(x => x.id !== t.id);
         closeSheet(); commit('Silindi');
@@ -210,7 +197,10 @@ function accountForm(id) {
 function removeAccount(id, target) {
   if (target) {
     const moved = accById(id);
-    accById(target).opening += moved.opening;
+    const into = accById(target), qty = into.opening + moved.opening;
+    if (into.currency !== 'TRY' && qty > 0) into.openingRate = (into.opening * (into.openingRate || rateOf(into.currency)) + moved.opening * (moved.openingRate || rateOf(into.currency))) / qty;
+    into.opening = qty;
+    for (const q of (S.settings.quickEntries || [])) if (q.accountId === id) q.accountId = target;
     for (const x of [...S.tx, ...S.plans]) { if (x.accountId === id) x.accountId = target; if (x.toAccountId === id) x.toAccountId = target; }
     for (const p of (S.cardPayments || [])) { if (p.fromAccountId === id) p.fromAccountId = target; if (p.cardId === id) p.cardId = target; }
     for (const p of (S.planPayments || [])) { if (p.accountId === id) p.accountId = target; if (p.toAccountId === id) p.toAccountId = target; }
@@ -331,6 +321,7 @@ function debtForm(id) {
       if (!person) return toast('Kişi adı gir');
       if (amount === null) return;
       if (!date) return toast('Tarih seç');
+      if ((d.payments || []).reduce((s, x) => s + x.amount, 0) > amount + 0.0001) return toast('Tutar, yapılan ödemelerden küçük olamaz');
       const n = { ...d, id: id || uid(), kind: $('#kind', p).value, person, currency: cur, amount, date, due: $('#due', p).value, note: $('#note', p).value.trim(), payments: d.payments || [] };
       const acc = id ? '' : $('#acc', p).value;
       if (acc) {
@@ -449,7 +440,21 @@ function payCard(id) {
   txForm({ type: 'transfer', accountId: from.id, toAccountId: id, amount: c.remaining || c.debt || undefined, toAmount: c.remaining || c.debt || undefined, note: a.name + ' ödemesi', cardPaymentId: uid() });
 }
 
+function orphanSheet() {
+  const l = orphans();
+  sheet('Gizli ödeme kayıtları', l.length ? `<p class="sub">Bu ödemeler işlem listesinde yok ama bakiyeni düşürüyor. Gerçekten yaptığın ödemeyse bırak; sildiğin ya da yanlış olan kaydı kaldır.</p><div class="card">${l.map(o => { const a = accById(o.accountId) || { name: '?', currency: 'TRY' }; return `<div class="row"><span class="grow"><b>${esc(o.title)}</b><span class="sub">${fdate(o.date)} · ${esc(a.name)} · ${money(o.amount, a.currency)}</span></span><button class="link" data-k="${esc(o.key)}">Kaldır</button></div>`; }).join('')}</div>` : empty('Gizli kayıt kalmadı.'), p => {
+    $$('[data-k]', p).forEach(b => b.onclick = () => {
+      if (!confirm('Kayıt kaldırılsın mı? Tutar hesaba geri döner.')) return;
+      const [kind, id] = b.dataset.k.split(':');
+      if (kind === 'p') S.planPayments = S.planPayments.filter(x => x.planPaymentId !== id);
+      else S.cardPayments = S.cardPayments.filter(x => x.id !== id);
+      commit('Kaldırıldı'); orphanSheet();
+    });
+  });
+}
+
 const actions = {
+  orphans: () => orphanSheet(),
   tab: d => { ui.tab = d.v; ui.sub = null; render(); scrollTo(0, 0); },
   go: d => { ui.sub = d.v; render(); scrollTo(0, 0); },
   back: () => { ui.sub = null; render(); },

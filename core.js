@@ -133,6 +133,7 @@ function cardInfo(a, now = today()) {
     for (const t of S.tx) if (!t.cardPaymentId && t.date > cycleCut && t.date <= now) {
       for (const [id, v] of effects(t)) if (id === a.id && v > 0) paid += v;
     }
+    for (const p of (S.planPayments || [])) if (p.toAccountId === a.id && p.date > cycleCut && p.date <= now) paid += p.toAmount ?? p.amount;
     return { cut: cycleCut, due, stmt: rq(stmt, a.currency), remaining: rq(Math.max(0, stmt - paid), a.currency) };
   };
   let cycle = cycleInfo(cut);
@@ -188,6 +189,13 @@ function runAuto(now = today()) {
   return n;
 }
 
+/* Listede görünmediği halde bakiyeyi etkileyen ödeme kayıtları */
+function orphans() {
+  return [
+    ...(S.planPayments || []).filter(p => !S.tx.some(t => t.planPaymentId === p.planPaymentId)).map(p => ({ key: 'p:' + p.planPaymentId, date: p.date, amount: p.amount, accountId: p.accountId, title: p.note || 'Planlı ödeme' })),
+    ...(S.cardPayments || []).filter(p => !S.tx.some(t => t.cardPaymentId === p.id)).map(p => ({ key: 'c:' + p.id, date: p.date, amount: p.amount, accountId: p.fromAccountId, title: 'Kredi kartı ödemesi' }))
+  ];
+}
 const debtRemaining = d => rq(d.amount - (d.payments || []).reduce((s, p) => s + p.amount, 0), d.currency);
 
 function upcoming(now = today(), horizon = 30) {
@@ -229,4 +237,4 @@ function report(type, from, to, accountId) {
   return { total, rows: Object.entries(by).map(([id, v]) => ({ id, v })).sort((a, b) => b.v - a.v) };
 }
 
-if (typeof module !== 'undefined') module.exports = { parseNum, defaultState, balances, costBasis, cardInfo, occurrence, nextDate, runAuto, upcoming, summary, report, addMonths, debtRemaining, deriveRate, setState: s => { S = s; }, getState: () => S };
+if (typeof module !== 'undefined') module.exports = { orphans, parseNum, defaultState, balances, costBasis, cardInfo, occurrence, nextDate, runAuto, upcoming, summary, report, addMonths, debtRemaining, deriveRate, setState: s => { S = s; }, getState: () => S };

@@ -130,6 +130,8 @@ const views = {
     if (due.length) notes += `<div class="note">🔔 <b>${due.length} ödeme/tahsilat</b> vakti geldi veya yaklaşıyor.</div>`;
     if (s.missing.length) notes += `<div class="note">${s.missing.map(c => CUR_NAME[c]).join(', ')} kuru girilmediği için toplama katılmadı.<br><button class="btn sm" data-act="rates">Kur gir</button></div>`;
     if (S.tx.length && (!S.settings.lastBackup || S.settings.lastBackup < addDays(today(), -7))) notes += `<div class="note">${S.settings.lastBackup ? 'Son yedek ' + fdate(S.settings.lastBackup) : 'Henüz yedek almadın'}.<br><button class="btn sm" data-act="backup">Şimdi yedekle</button></div>`;
+    const hidden = orphans().length;
+    if (hidden) notes += `<div class="note"><b>${hidden} gizli ödeme kaydı</b> bakiyeni etkiliyor.<br><button class="btn sm" data-act="orphans">İncele</button></div>`;
     const accs = S.accounts.filter(a => !a.archived && a.currency === 'TRY'), b = budgetData(m);
     const bodies = {
       accounts: `<div class="card">${accs.map(a => accRow(a, s, 'accountdetail')).join('') || '<div class="empty">Hesap yok.</div>'}<button class="btn sec full" data-act="go" data-v="accounts">Hesapları yönet</button></div>`,
@@ -241,7 +243,7 @@ const views = {
   },
   data() {
     return back('Yedek ve aktarım') +
-      `<h2>Yedekleme</h2><div class="card pad"><p class="sub">${S.settings.lastBackup ? 'Son yedek: ' + fdate(S.settings.lastBackup) : 'Henüz yedek alınmadı.'} ZIP dosyalarını Dosyalara Kaydet ile iCloud Drive’a veya Google Drive’a kaydedebilirsin.</p><button class="btn full" data-act="fullBackup">Tam yedek: uygulama + veriler (ZIP)</button><button class="btn sec full" data-act="backup">Sadece veriler (JSON + CSV, ZIP)</button><button class="btn sec full" data-act="restore">JSON yedeğinden geri yükle</button><button class="btn danger full" data-act="undo">Son içe aktarma/geri yüklemeyi geri al</button><p class="sub" style="margin-top:8px">Veri yedeği tüm kayıtları JSON, tabloları ayrı CSV dosyaları olarak içerir. Geri yüklemek için ZIP içindeki JSON dosyasını önce Dosyalar’a çıkar.</p></div>`;
+      `<h2>Yedekleme</h2><div class="card pad"><p class="sub">${S.settings.lastBackup ? 'Son yedek: ' + fdate(S.settings.lastBackup) : 'Henüz yedek alınmadı.'} ZIP dosyalarını Dosyalara Kaydet ile iCloud Drive’a veya Google Drive’a kaydedebilirsin.</p><button class="btn full" data-act="fullBackup">Tam yedek: uygulama + veriler (ZIP)</button><button class="btn sec full" data-act="backup">Sadece veriler (JSON + CSV, ZIP)</button><button class="btn sec full" data-act="restore">Yedekten geri yükle (ZIP veya JSON)</button><button class="btn danger full" data-act="undo">Son içe aktarma/geri yüklemeyi geri al</button><p class="sub" style="margin-top:8px">Veri yedeği tüm kayıtları JSON, tabloları ayrı CSV dosyaları olarak içerir. Geri yüklemek için ZIP dosyasını doğrudan seçebilirsin.</p></div>`;
   },
   settings() {
     const cloudReady = !!window.butcemCloudConnected;

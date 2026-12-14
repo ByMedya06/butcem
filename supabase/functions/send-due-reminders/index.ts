@@ -1,8 +1,10 @@
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-function nextOccurrenceDate(plan: { due_date: string; frequency: string; every_n: number; month_end?: boolean }) {
-  const [year, month, day] = plan.due_date.split("-").map(Number);
+function nextOccurrenceDate(plan: { due_date: string; start_date?: string; frequency: string; every_n: number; month_end?: boolean }) {
+  const [year, month, dueDay] = plan.due_date.split("-").map(Number);
+  // Gün, ilk tarihten alınır; kısa aylar sonraki ayları kaydırmaz.
+  const day = plan.start_date ? Number(plan.start_date.split("-")[2]) : dueDay;
   const step = Math.max(1, Number(plan.every_n || 1));
   const date = new Date(Date.UTC(year, month - 1, day));
   if (plan.frequency === "daily") date.setUTCDate(date.getUTCDate() + step);
@@ -64,9 +66,9 @@ Deno.serve(async (req) => {
     }).format(dueLimit);
 
     const plans = await db.from("reminder_plans")
-      .select("plan_id,title,due_date,frequency,every_n,end_date,occurrence_limit,completed_occurrences,month_end")
+      .select("plan_id,title,start_date,due_date,frequency,every_n,end_date,occurrence_limit,completed_occurrences,month_end")
       .eq("user_id", pref.user_id).eq("enabled", true)
-      .gte("due_date", today).lte("due_date", limit);
+      .lte("due_date", limit);
     if (plans.error) { failures.push(plans.error.message); continue; }
 
     const subs = await db.from("push_subscriptions")
@@ -74,6 +76,24 @@ Deno.serve(async (req) => {
     if (subs.error) { failures.push(subs.error.message); continue; }
 
     for (const plan of plans.data ?? []) {
+      // Kaçırılmış bir tarih planı sonsuza dek susturmasın: bildirimsiz ileri al.
+      if (plan.due_date < today) {
+        let due: string | null = plan.due_date, done = Number(plan.completed_occurrences || 0);
+        for (let i = 0; due && due < today && i < 1000; i++) {
+          due = plan.frequency === "once" ? null : nextOccurrenceDate({ ...plan, due_date: due });
+          done++;
+        }
+        const enabled = !!due && (!plan.end_date || due <= plan.end_date) &&
+          (!Number(plan.occurrence_limit || 0) || done < Number(plan.occurrence_limit));
+        const skip = await db.from("reminder_plans").update({
+          due_date: enabled ? due : plan.due_date, completed_occurrences: done, enabled,
+          updated_at: new Date().toISOString(),
+        }).eq("user_id", pref.user_id).eq("plan_id", plan.plan_id);
+        if (skip.error) failures.push(skip.error.message);
+        if (!enabled || due! > limit) continue;
+        plan.due_date = due!;
+        plan.completed_occurrences = done;
+      }
       const already = await db.from("sent_reminders").select("plan_id")
         .eq("user_id", pref.user_id).eq("plan_id", plan.plan_id)
         .eq("due_date", plan.due_date).maybeSingle();
